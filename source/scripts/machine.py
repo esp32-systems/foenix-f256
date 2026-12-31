@@ -79,14 +79,15 @@ def Card(link,storage,words,args):
 
 @Command("start <file>","put a program on the storage, reset, and run it : .pgz, .pgx, .kup or .bas","media",(1,1))
 def Start(link,storage,words,args):
-    name = "/" + os.path.basename(words[0])
+    if not storage.Exists(START_DIRECTORY): storage.MakeDirectory(START_DIRECTORY)
+    name = START_DIRECTORY + "/" + os.path.basename(words[0])
     with open(words[0],"rb") as f: storage.WriteAll(name,f.read())
     link.Command("RESET","1")
     link.Command("LOAD",Name(name))
 
-@Command("image <local> [file]","copy a card image, but not its empty parts (default /foenix-f256.img)","files",words = (1,2))
+@Command("image <local> [file]","copy a card image, but not its empty parts (default /foenix-f256/card.img)","files",words = (1,2))
 def ImageCommand(link,storage,words,args):
-    storage.WriteImage(words[1] if len(words) > 1 else "/foenix-f256.img",words[0])
+    storage.WriteImage(words[1] if len(words) > 1 else START_DIRECTORY + "/card.img",words[0])
 
 @Command("reset [cold]","reset, as the reset button, or as turning it off and on",words = (0,1))
 def ResetCommand(link,storage,words,args):

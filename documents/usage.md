@@ -5,7 +5,7 @@ This emulates the Foenix F256K, and the F256Jr. It starts in SuperBASIC, as they
 There are two ways to run it, from the same code :
 
 - **The PC** : a window, on Linux or Windows.
-- **The board** : the Olimex ESP32-P4-PC, with an HDMI monitor, a USB keyboard and an SD card. **It compiles for the board, but hasn't been tried on it yet.**
+- **The board** : the Olimex ESP32-P4-PC, with an HDMI monitor, a USB keyboard and an SD card.
 
 What is different from a real one is in `limits.md`.
 

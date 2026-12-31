@@ -29,6 +29,7 @@ It takes about 30 seconds, and says "All passed". It needs `build/f256`, `64tass
 | `basic`, `basic816`, `keys`, `keysjr` | The kernel and BASIC, and every sort of key |
 | `card`, `directory` | Saving, loading and `dir` |
 | `programs`, `cartridge` | Each sort of file starts |
+| `matrix` | The keyboard's rows and columns, read by a program from either side |
 | `mouse`, `joystick`, `pads` | Moved by the control link, and read by SuperBASIC |
 
 The results that `memory.asm` and `system.asm` look for were worked out from the manual, not from what the emulator did.

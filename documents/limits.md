@@ -3,13 +3,16 @@
 ## Not done
 
 - **The F256K2 and F256Jr2**, and the other "second generation" machines. They are different : a flat memory map, 2MB, another firmware.
-- **The board.** It compiles for the ESP32-P4-PC, but nobody has run it there, so its speed isn't known, or whether it fits in the internal memory.
 - **The IEC bus** (Commodore's disk drives). Its registers can be read and written, with nothing on the bus. `drive 1` and above find no drive.
 - **Writing the flash.** The flash can only be read, so programs that install others in it don't work. `-flash <block> <file>` puts something there when it starts.
 - **The network**, by a module in the F256's serial port. The serial port itself is there, and can be a real one of the PC's (`-uart`).
 - **The F256K's lights**, and the sound chip's (WM8776) volumes and inputs. What is written to them does nothing.
 - **The bank in a 65C816's address.** It is left out, as in the first FPGA : all of its accesses are in the 64K that the MMU gives.
 - **The border's horizontal shift** (`$D004`, bits 4 to 6). The manual isn't clear what it moves.
+
+## On the board, not every frame is drawn
+
+The F256 itself runs at its real speed, but the picture isn't sent to the display quickly enough for all of its 60 frames a second. SuperBASIC has about 45 of them, and the games tried have 22 to 30, so what moves in those is less smooth than it should be. The PC draws them all.
 
 ## Written, but not tried
 
@@ -37,4 +40,13 @@ The F256 sees a FAT32 card made from the files, when it is put in. Files changed
 | --- | --- |
 | A BASIC program that never waits, 65C02 | 55 times real speed, `-speed 0`, with no window |
 | The same, 65C816 | 34 times |
-| The board | Not measured |
+
+| On the board (31st December 2026) | Of its first core, at real speed | Flat out |
+| --- | --- | --- |
+| SuperBASIC, 65C02 | 44% | 2.3 times real speed, 14.5MHz |
+| SuperBASIC, 65C816 | 64% | 1.6 times, 9.9MHz |
+| `balls.pgz` | | 2.2 times |
+| Match It | | 2.3 times |
+| Which Rules the Night | 65% | 1.55 times |
+
+The second core has the picture, the sound and the USB, and about half of it is free in SuperBASIC. 180K or so of the internal memory is free.

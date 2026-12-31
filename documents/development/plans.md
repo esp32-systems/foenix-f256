@@ -69,20 +69,26 @@ What was asked for, the decisions, what is reused, and what is done.
 - [x] Programs from outside, and their pictures looked at
 
 ### 9. The board
-- [x] It compiles. (It is not to be uploaded : the owner hasn't said that the board is free.)
+- [x] It compiles
+- [x] It runs there, at full speed
+- [ ] It draws every frame
 
 ### 10. Documents
 - [x] All of those in `reference.md`
 
-## Put off till later
+### 11. The K2 and Jr2
+- [ ] Their memory map, and 2MB
+- [ ] The `gen2` firmware, and the menu
 
-Questions that would have been asked, and what was done meanwhile.
+## What the owner decided
 
-| Question | Meanwhile |
+31st December 2026.
+
+| Question | Answer |
 | --- | --- |
-| Are the K2 and Jr2 wanted ? | No : they are other machines, and would be more than another option |
-| May it be put on GitHub, as the others are ? | It is only here. `github.md` has what to do |
-| May it be tried on the board ? | It is only compiled |
-| Should the IEC bus have a drive ? | Its registers are there, with nothing on it |
-| Should the firmware's MIT parts be built in, so that only the kernel has to be fetched ? | None is. It is one download either way |
-| Is `cpu65c02`'s decimal subtraction to be put right in the other projects ? | The owner said yes (31st December 2026), and it is done in all six |
+| Are the K2 and Jr2 wanted ? | Yes, as options. They aren't done yet |
+| May it be put on GitHub, as the others are ? | Yes, and public |
+| May it be tried on the board ? | Yes |
+| Should the IEC bus have a drive ? | No |
+| Should the firmware's MIT parts be built in ? | No : it is loaded as the others' ROMs are |
+| Is `cpu65c02`'s decimal subtraction to be put right in the other projects ? | Yes, and it is done in all six |

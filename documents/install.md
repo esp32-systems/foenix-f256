@@ -4,7 +4,7 @@ The emulator runs on the Olimex ESP32-P4-PC board, or on a Windows PC. Either wa
 
 ## Installing it on the board
 
-**It hasn't been tried on the board yet, and there is no download so far : both have to be built, as `usage.md` says.**
+The downloads are at https://github.com/esp32-systems/foenix-f256/releases/latest
 
 The download for the board contains a file called `f256-board.bin`. You copy this to the board over USB with a program called esptool. There are three ways to do this. If you aren't sure, use the first.
 

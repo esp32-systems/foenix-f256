@@ -6,17 +6,14 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 
 - The sound of real music hasn't been listened to, only measured : the three chips' levels beside each other, and the filters.
 - Try what `limits.md` has under "Written, but not tried".
-- The IEC bus and its drives. The Commodore 128's 1541 would be the start of it.
 - Writing the flash.
 - Compare with a real F256, if somebody has one : everything marked **guess** in `development/hardware.md`.
 
 ## On the board
 
-**Only when the owner says that it can be used.** Nothing has been tried there.
-
-- That it starts, and its picture, sound, USB and SD card.
-- How much of each core it needs, for both processors. It draws in 24 bits, which the others don't.
+- **Draw every frame.** The second core waits for the P4's scaler, and isn't short of time : `limits.md` has how many it draws. Less data for each line, or more lines at a time as the Commander X16 has, might do it.
+- Try the mouse, USB pads and the debugger there, and listen to the sound.
 
 ## Then
 
-- GitHub, and a release : `development/github.md`. `/aux/systems/status.md`, `testall.txt` and `roms` need their lines for it.
+- The F256K2 and F256Jr2, as options (the owner, 31st December 2026) : another memory map, 2MB, and the `gen2` firmware.
