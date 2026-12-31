@@ -85,4 +85,4 @@ Questions that would have been asked, and what was done meanwhile.
 | May it be tried on the board ? | It is only compiled |
 | Should the IEC bus have a drive ? | Its registers are there, with nothing on it |
 | Should the firmware's MIT parts be built in, so that only the kernel has to be fetched ? | None is. It is one download either way |
-| Is `cpu65c02`'s decimal subtraction to be put right in the other projects ? | Only here. They were not to be changed |
+| Is `cpu65c02`'s decimal subtraction to be put right in the other projects ? | The owner said yes (31st December 2026), and it is done in all six |
