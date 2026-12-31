@@ -139,6 +139,8 @@ def system(m): return m.Checks(m.Run("-test",m.Assemble("machine/system.asm")))
 # *******************************************************************************************
 
 class Scene:
+    lines = 480
+
     def __init__(self,seed):
         r = self.random = random.Random(seed)
         self.ram = bytearray(0x10000)                                           # Up to $5000 is the program's
@@ -153,6 +155,8 @@ class Scene:
         self.control = bytearray(24)
         self.bitmaps,self.maps,self.sets,self.sprites = bytearray(24),bytearray(36),bytearray(32),bytearray(512)
         self.Choose()
+        self.pointer = bytes(r.choice((0,r.randrange(256))) for i in range(256))
+        self.pointed,self.place = r.randrange(2),(r.randrange(60,560) & ~1,r.randrange(40,350) & ~1)
 
     def Address(self,step = 1): return self.random.randrange(0x5000,0xF000,step).to_bytes(3,"little")
 
@@ -180,6 +184,7 @@ class Scene:
                     (1,0xC000,self.fonts),(1,0xD000,self.luts) ]
         entries += [ (0,0xC000 + i * 0x400,self.gamma[i * 256:i * 256 + 256]) for i in range(3) ]
         entries += [ (page,at,data) for (page,at),data in self.io.items() ]
+        entries += [ (0,0xCC00,self.pointer),(0,0xD6E0,bytes([ self.pointed,0 ]) + self.place[0].to_bytes(2,"little") + self.place[1].to_bytes(2,"little")) ]
         entries += [ (0,0xD000,self.control) ]
         listed = b"".join(bytes([ page ]) + at.to_bytes(2,"little") + len(data).to_bytes(2,"little") + data for page,at,data in entries)
         ram = bytearray(self.ram)
@@ -255,11 +260,13 @@ class Scene:
     def Pixel(self,x,y):
         on,more = self.control[0],self.control[1]
         width,height = (self.control[8],self.control[9]) if self.control[4] & 1 else (0,0)
-        if x < width or x >= 640 - width or y < height or y >= 480 - height: colour = self.Read(self.control,5)
+        if x < width or x >= 640 - width or y < height or y >= self.lines - height: colour = self.Read(self.control,5)
         elif not on & 1: colour = self.Graphics(x >> 1,y >> 1)
         else:
             colour,background = self.Character(x - width,y - height)
             if on & 6 == 6 and background is not None and (background == 0 or not more & 0x10): colour = self.Graphics(x >> 1,y >> 1)
+        across,down = x - self.place[0],y - self.place[1]
+        if self.pointed and 0 <= across < 16 and 0 <= down < 16 and self.pointer[down * 16 + across]: colour = self.pointer[down * 16 + across] * 0x10101
         if on & 0x40: colour = sum(self.gamma[i * 256 + ((colour >> (i * 8)) & 255)] << (i * 8) for i in range(3))
         return colour
 
@@ -276,7 +283,26 @@ def pictures(m):
                 if wanted != shown:
                     raise Failed("picture {0} (control {1}) at {2},{3} is {4:06X}, not {5:06X}".format(seed,scene.control[:4].hex(),x,y,shown,wanted))
                 count += 1
+        for y in range(scene.place[1],scene.place[1] + 16,2):                   # The pointer is small, so all of it
+            for x in range(scene.place[0],scene.place[0] + 16,2):
+                wanted,shown = scene.Pixel(x,y),m.Pixel(x,y)
+                if wanted != shown: raise Failed("picture {0}'s pointer at {1},{2} is {3:06X}, not {4:06X}".format(seed,x,y,shown,wanted))
+                count += 1
     return "{0} pixels of 24 pictures".format(count)
+
+@Test("The same at 70Hz, which has 400 lines")
+def pictures70(m):
+    with open(m.Assemble("machine/scene.asm","scene.bin",("--nostart",)),"rb") as f: program = f.read()
+    for seed in range(100,106):
+        scene = Scene(seed)
+        scene.control[1] |= 1
+        scene.lines = 400
+        m.Run("-start","1000","-test",m.Put("test.prg",scene.Program(program)),frames = 30)
+        for y in range(0,400,6):
+            for x in range(y % 14 // 2 * 2,640,14):
+                wanted,shown = scene.Pixel(x,y),m.Pixel(x,y + 40)               # It is 600 lines in the middle of 720.
+                if wanted != shown: raise Failed("picture {0} at {1},{2} is {3:06X}, not {4:06X}".format(seed,x,y,shown,wanted))
+        if any(m.picture[:1280 * 60 * 3]): raise Failed("there is something above it")
 
 # *******************************************************************************************
 #
@@ -464,6 +490,15 @@ def joystick(m):
         lines = link.Lines()
         for line in ("-1,0,-1,235,245","0,245"):
             if line not in lines: raise Failed("/".join(l for l in lines[13:] if l))
+
+@Test("SNES pads, on their adapter")
+def pads(m):
+    with Link(m) as link:
+        link.Command("PAD","0","8010");link.Command("PAD","3","0180")           # B and R, and right and A
+        link.Type('poke $d880,5:poke $d880,$85:print peek($d884);",";peek($d885)\n')
+        link.Type('print peek($d886);",";peek($d88a);",";peek($d88b)\n')
+        lines = link.Lines()
+        if "127,14" not in lines or "255,254,7" not in lines: raise Failed("/".join(l for l in lines[13:] if l))
 
 def Main(words):
     if not os.path.exists(PROGRAM): sys.exit("Build it first : make -C source/f256 emulator")

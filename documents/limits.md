@@ -1,0 +1,40 @@
+# Limits, and what was measured
+
+## Not done
+
+- **The F256K2 and F256Jr2**, and the other "second generation" machines. They are different : a flat memory map, 2MB, another firmware.
+- **The board.** It compiles for the ESP32-P4-PC, but nobody has run it there, so its speed isn't known, or whether it fits in the internal memory.
+- **The IEC bus** (Commodore's disk drives). Its registers can be read and written, with nothing on the bus. `drive 1` and above find no drive.
+- **Writing the flash.** The flash can only be read, so programs that install others in it don't work. `-flash <block> <file>` puts something there when it starts.
+- **The network**, by a module in the F256's serial port. The serial port itself is there, and can be a real one of the PC's (`-uart`).
+- **The F256K's lights**, and the sound chip's (WM8776) volumes and inputs. What is written to them does nothing.
+- **The bank in a 65C816's address.** It is left out, as in the first FPGA : all of its accesses are in the 64K that the MMU gives.
+- **The border's horizontal shift** (`$D004`, bits 4 to 6). The manual isn't clear what it moves.
+
+## Written, but not tried
+
+The F256Jr's buzzer, the mouse pointer moved by the hardware itself (`$D6E0` bit 1), a real serial port (`-uart`), and real USB pads. The pads' registers were tested by the control link.
+
+## Where it may be different
+
+Where nothing says what the hardware does, `development/hardware.md` says **guess**. Those that a program might notice :
+
+- **The beam's row** (`$D01A` read) is 35 at the top of the picture. That is worked out from one demo.
+- **How loud each sound chip is**, next to the others. The PSGs, SIDs and OPL3 are mixed as they come from each chip's emulation. The real board has a mixer for it, and its settings aren't given.
+- **DMA takes the time that is in the designer's notes** : it only works in the vertical blank, and the CPU waits. A real one may be a little quicker or slower.
+- **Any number of sprites on a line.** The manual gives no limit.
+- **Changes in the middle of a line** are seen from the next one.
+- **The random numbers** are not the same ones as the real machine's.
+- A text screen of double width has 40 characters in each row of the memory, not 80.
+
+## The SD card as a directory
+
+The F256 sees a FAT32 card made from the files, when it is put in. Files changed by the PC after that aren't seen. A file of more than 64MB is left out, and so is what comes after 512MB altogether, or is more than 8 directories deep.
+
+## Speeds
+
+| | On this PC (31st December 2026) |
+| --- | --- |
+| A BASIC program that never waits, 65C02 | 55 times real speed, `-speed 0`, with no window |
+| The same, 65C816 | 34 times |
+| The board | Not measured |

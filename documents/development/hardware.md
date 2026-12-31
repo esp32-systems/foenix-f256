@@ -44,6 +44,7 @@ Three groups of 8 at `$D660`, with pending, polarity, edge and mask. Pending is 
 | Text over graphics | Its background is clear, or with FON_OVLY only its colour 0 is | M |
 | The cursor's colour | From the colour matrix | M. `$D013` is a register for it in K's names, but M says it has none |
 | Tile maps | They start a tile to the right of what M says : a map with no scroll shows its entry 1 first. A row that is too short goes on into the next one, not back to its start | Two released games (Match It, with 16 pixel tiles, and Which Rules the Night, with 8) are only right like that, and the RPG demo's maps have an extra entry at the end. FoenixIDE's notes call it a fault of the FPGA's |
+| The mouse pointer | 16 x 16 greys at `$CC00`, over everything, with 0 clear. Registers at `$D6E0` | M. Its being over the border, and 0 being clear, are **guess** |
 | A bitmap's stride | Always 320 | M |
 
 ## DMA

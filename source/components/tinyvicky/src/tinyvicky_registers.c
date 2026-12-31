@@ -1,7 +1,7 @@
 // *******************************************************************************************
 // *******************************************************************************************
 //
-//      Name :      registers.c
+//      Name :      tinyvicky_registers.c
 //      Purpose :   TinyVicky's registers and memory, as the CPU sees them.
 //      Date :      31st December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai

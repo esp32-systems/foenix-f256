@@ -1,7 +1,7 @@
 // *******************************************************************************************
 // *******************************************************************************************
 //
-//      Name :      font.c
+//      Name :      tinyvicky_font.c
 //      Purpose :   The characters TinyVicky starts with.
 //      Date :      31st December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai

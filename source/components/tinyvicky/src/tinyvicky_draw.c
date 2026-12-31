@@ -1,7 +1,7 @@
 // *******************************************************************************************
 // *******************************************************************************************
 //
-//      Name :      draw.c
+//      Name :      tinyvicky_draw.c
 //      Purpose :   TinyVicky's picture, a line at a time.
 //      Date :      31st December 2026
 //      Author :    Paul Robson (paul@robsons.org.uk) and claude.ai

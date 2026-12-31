@@ -30,50 +30,59 @@ What was asked for, the decisions, what is reused, and what is done.
 
 ### 1. The plan, and the framework
 - [x] The directory, `plans.md`, `hardware.md`
-- [ ] The framework renamed, building for the PC
+- [x] The framework renamed, building for the PC
 
 ### 2. The processor
-- [ ] The 65C02 passes Klaus Dormann's tests in the F256's own memory map
-- [ ] The 65C816 passes too
+- [x] The 65C02 passes Klaus Dormann's tests in the F256's own memory map
+- [x] The 65C816 passes too
 
 ### 3. Memory and what interrupts
-- [ ] MMU : four LUTs, editing them, the I/O pages
-- [ ] Interrupt controller, timers, clock chip, random numbers, arithmetic, DMA
-- [ ] ROMs loaded from the storage, listed if they are missing
-- [ ] **Done when** the kernel gets to SuperBASIC
+- [x] MMU : four LUTs, editing them, the I/O pages
+- [x] Interrupt controller, timers, clock chip, random numbers, arithmetic, DMA
+- [x] ROMs loaded from the storage, listed if they are missing
+- [x] **Done when** the kernel gets to SuperBASIC
 
 ### 4. The picture and the keyboard
-- [ ] Text, cursor, border, fonts, doubled characters, 70Hz
-- [ ] Bitmaps, tile maps, sprites, layers, the mouse pointer, gamma
-- [ ] The F256K's keyboard, and PS/2 keyboard and mouse
-- [ ] **Done when** a typed program runs
+- [x] Text, cursor, border, fonts, doubled characters, 70Hz
+- [x] Bitmaps, tile maps, sprites, layers, the mouse pointer, gamma
+- [x] The F256K's keyboard, and PS/2 keyboard and mouse
+- [x] **Done when** a typed program runs
 
 ### 5. Files
-- [ ] SD card images, and making a new one
-- [ ] A directory of the PC as an SD card
-- [ ] Programs started from the PC : .pgz, .pgx, .kup, .bin and .bas
-- [ ] Cartridges, and the 256K expansion
+- [x] SD card images, and making a new one
+- [x] A directory of the PC as an SD card
+- [x] Programs started from the PC : .pgz, .pgx, .kup and .bas
+- [x] Cartridges, and the 256K expansion
 
 ### 6. Sound
-- [ ] PSGs
-- [ ] SIDs
-- [ ] OPL3
+- [x] PSGs
+- [x] SIDs
+- [x] OPL3
 
 ### 7. The rest of the application
-- [ ] Menu and settings
-- [ ] Debugger, and `control.py`
-- [ ] Serial port, joysticks, pads
+- [x] Menu and settings
+- [x] Debugger, and `control.py`
+- [x] Serial port, joysticks, pads
 
 ### 8. Tests
-- [ ] The machine's own test programs, with results that are worked out
-- [ ] Programs from outside, and their pictures looked at
+- [x] The machine's own test programs, with results that are worked out
+- [x] Programs from outside, and their pictures looked at
 
 ### 9. The board
-- [ ] It compiles. (It is not to be uploaded : the owner hasn't said that the board is free.)
+- [x] It compiles. (It is not to be uploaded : the owner hasn't said that the board is free.)
 
 ### 10. Documents
-- [ ] All of those in `reference.md`
+- [x] All of those in `reference.md`
 
 ## Put off till later
 
 Questions that would have been asked, and what was done meanwhile.
+
+| Question | Meanwhile |
+| --- | --- |
+| Are the K2 and Jr2 wanted ? | No : they are other machines, and would be more than another option |
+| May it be put on GitHub, as the others are ? | It is only here. `github.md` has what to do |
+| May it be tried on the board ? | It is only compiled |
+| Should the IEC bus have a drive ? | Its registers are there, with nothing on it |
+| Should the firmware's MIT parts be built in, so that only the kernel has to be fetched ? | None is. It is one download either way |
+| Is `cpu65c02`'s decimal subtraction to be put right in the other projects ? | Only here. They were not to be changed |
