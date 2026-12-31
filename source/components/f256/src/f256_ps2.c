@@ -35,6 +35,7 @@ typedef struct {
 
 static PS2PORT ports[2];                                                            // Keyboard, mouse
 static uint8_t output = 0,control = 0;
+static bool started = false;                                                        // The keyboard has been told to send
 static int mouseX = 0,mouseY = 0,mouseWheel = 0;                                    // Moved, and not sent
 static uint8_t mouseButtons = 0,sentButtons = 0;
 
@@ -104,6 +105,11 @@ void F256PS2Frame(void) {
 }
 
 /**
+ * @return     true once the kernel has set the keyboard going. It misses keys before that.
+ */
+bool F256PS2Started(void) { return started; }
+
+/**
  * @brief      Something has been sent to one of them.
  */
 static void _Command(int port,uint8_t data) {
@@ -127,7 +133,8 @@ static void _Command(int port,uint8_t data) {
         case 0xF2:                                                                  // What are you ?
             if (port == 0) { _Send(0,0xAB);_Send(0,0x83); } else _Send(1,p->wheel ? 3 : 0);
             break;
-        case 0xF4:  p->on = true;break;
+        case 0xF4:  p->on = true;if (port == 0) started = true;
+                    break;
         case 0xF5:  p->on = false;break;
         case 0xF3: case 0xE8: case 0xED: case 0xF0:                                 // These have another byte.
             if (data != 0xE8 || port == 1) p->command = data;
@@ -137,7 +144,7 @@ static void _Command(int port,uint8_t data) {
 
 void F256PS2Reset(void) {
     memset(ports,0,sizeof(ports));
-    ports[0].on = true;output = control = 0;
+    ports[0].on = true;output = control = 0;started = false;
     mouseX = mouseY = mouseWheel = 0;sentButtons = mouseButtons;
 }
 

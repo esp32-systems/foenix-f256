@@ -15,7 +15,7 @@
 #       Needs build/f256, and 64tass. Those that say so need the firmware too (getroms.py). Each has a storage
 #       directory of its own, in build/tests. See documents/development/tests.md.
 #
-import os,random,shutil,subprocess,sys,time
+import array,os,random,shutil,subprocess,sys,time,wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE,"../.."))
@@ -24,6 +24,7 @@ WORK = os.path.join(ROOT,"build","tests")
 SOURCES = os.path.join(ROOT,"source","tests")
 CPU_TESTS = os.path.join(ROOT,"build","dormann-7954e2dbb49c469ea286070bf46cdd71aeb29e4b","bin_files")
 RAM,TEXT,COLOURS = 0x10000,0x90000,0x92000                                      # In a -dump
+FRAME_RATE = 25175000 / (800 * 525)
 RESULTS = 0x7E00                                                                # What check.inc has
 
 class Failed(Exception): pass
@@ -276,6 +277,65 @@ def pictures(m):
 
 # *******************************************************************************************
 #
+#       Sound : each chip plays a note on its own, which is recorded, and its pitch counted.
+#
+# *******************************************************************************************
+
+def Poke(m,entries,*options,**more):                                            # Runs scene.asm with a list of them
+    with open(m.Assemble("machine/scene.asm","scene.bin",("--nostart",)),"rb") as f: program = f.read()
+    listed = b"".join(bytes([ page ]) + at.to_bytes(2,"little") + len(data).to_bytes(2,"little") + bytes(data) for page,at,data in entries)
+    return m.Run("-test",m.Put("test.prg",b"\0\x10" + program + listed + b"\xFF"),*options,**more)
+
+def Record(m,entries,*options):                                                 # The pitch and size of left and right
+    path = m.Path("sound.wav")
+    Poke(m,entries,"-wav",path,*options,frames = 180)
+    with wave.open(path) as f:
+        rate,count = f.getframerate(),f.getnframes()
+        samples = array.array("h",f.readframes(count))
+    if abs(count / rate - 180 / FRAME_RATE) > 0.05: raise Failed("{0:.2f} seconds were recorded".format(count / rate))
+    result = []
+    for channel in (0,1):
+        wave_ = samples[channel::2][rate // 2:rate // 2 + rate * 2]             # Two seconds of it
+        size = max(wave_) - min(wave_)
+        middle,level,crossings = (max(wave_) + min(wave_)) / 2,size / 8,0
+        high = wave_[0] > middle
+        for v in wave_:                                                         # (Past the middle by enough that noise isn't counted)
+            if high and v < middle - level: high = False
+            elif not high and v > middle + level: high = True;crossings += 1
+        result.append((crossings / 2 if size > 50 else 0,size))
+    return result
+
+def Pitches(got,*wanted):
+    for (pitch,size),right in zip(got,wanted):
+        if abs(pitch - right) > max(1,right * 0.004): raise Failed("{0} is not {1}".format(got,wanted))
+    return " ".join("{0:.1f}Hz".format(p) for p,size in got)
+
+def PSGWrites(at,tone): return [ (0,at,[ b ]) for b in (0x80 | (tone & 15),tone >> 4,0x90) ]
+def SIDWrites(at,number): return [ (0,at + 0x18,[ 15 ]),(0,at + 5,[ 0,0xF0 ]),(0,at,[ number & 255,number >> 8 ]),(0,at + 4,[ 0x11 ]) ]
+
+@Test("The PSGs, one on each side")
+def psg(m): return Pitches(Record(m,[ (0,0xD6A1,[ 4 ]) ] + PSGWrites(0xD600,254) + PSGWrites(0xD610,127)),3579545 / 32 / 254,3579545 / 32 / 127)
+
+@Test("The left PSG, when they are mixed")
+def psgmono(m): return Pitches(Record(m,PSGWrites(0xD600,254)),3579545 / 32 / 254,3579545 / 32 / 254)
+
+@Test("The SIDs, one on each side")
+def sid(m): return Pitches(Record(m,[ (0,0xD6A1,[ 8 ]) ] + SIDWrites(0xD400,7218) + SIDWrites(0xD500,14436)),440,880)
+
+def OPLWrites():
+    writes = [ (0,0xD582,[ 5 ]),(0,0xD581,[ 1 ]) ]
+    for r,v in ((0x20,1),(0x23,0x21),(0x40,0x3F),(0x43,0),(0x60,0xF0),(0x63,0xF0),(0x80,0),(0x83,0),(0xC0,0x31),(0xA0,580 & 255),(0xB0,0x30 | (580 >> 8))):
+        writes += [ (0,0xD580,[ r ]),(0,0xD581,[ v ]) ]
+    return writes
+
+@Test("The OPL3, on both")
+def opl3(m): return Pitches(Record(m,OPLWrites()),440,440)
+
+@Test("An F256Jr has no OPL3")
+def opl3jr(m): return Pitches(Record(m,OPLWrites(),"-model","jr"),0,0)
+
+# *******************************************************************************************
+#
 #                                       With the firmware
 #
 # *******************************************************************************************
@@ -284,6 +344,56 @@ def pictures(m):
 def basic(m):
     m.Run("-type","print 6*7\\n10 for i=1 to 3:print i,i*i:next\\nrun\\n",frames = 900)
     m.Has("print 6*7","42","10 for i=1 to 3:print i,i*i:next","run","1       1","2       4","3       9")
+
+def Typed(m,*options):                                                          # Each kind of key, on each model
+    line = 'print 6*7;" Ab(c)~{}|`@#$%^&*_+-=[]\\;:,.<>/?!"'
+    m.Run(*options,"-type",line + "\\n",frames = 1500)
+    m.Has(line,"42" + line[line.index('"') + 1:-1])
+
+@Test("Every sort of key, on the F256K's keyboard")
+def keys(m): Typed(m)
+
+@Test("The same on an F256Jr, with its PS/2 keyboard")
+def keysjr(m): Typed(m,"-model","jr")
+
+@Test("The kernel and SuperBASIC, with a 65C816")
+def basic816(m): Typed(m,"-c816")
+
+FILES = 'save "one.bas"\\nnew\\nload "one.bas"\\nlist\\ndir\\n'
+
+@Test("Saving, loading and a directory, on a new card image")
+def card(m):
+    m.Run("-newsd","/card.img","64","-type","10 print 5\\n" + FILES,frames = 2500)
+    m.Has('save "one.bas"',"Complete.",'load "one.bas"',"Complete.","10    print 5"," one.bas          1 block(s).")
+    m.Run("-sd","/card.img","-type",'load "one.bas"\\nrun\\n',frames = 1500)
+    m.Has("run","5")
+
+@Test("The same with a directory of the PC's, and what is left in it")
+def directory(m):
+    m.Put("files/two.bas",b'10 print "from the PC"\r')
+    m.Run("-sd","/files","-type",'load "two.bas"\\nrun\\n' + FILES,frames = 3500)
+    m.Has("from the PC",'save "one.bas"',"Complete.",'load "one.bas"',"Complete.",'10    print "from the PC"')
+    with open(m.Path("files/one.bas"),"rb") as f: text = f.read()
+    if text.split() != b'10 print "from the PC"'.split(): raise Failed("one.bas has {0}".format(text))
+
+def Hello(origin):                                                              # Writes HI in the middle of the screen, and stops
+    code = bytes.fromhex("78 a9 02 85 01 a9 48 8d 00 cc a9 49 8d 01 cc db".replace(" ",""))
+    return origin.to_bytes(3,"little") + len(code).to_bytes(3,"little") + code
+
+@Test("Starting each sort of program file")
+def programs(m):
+    h = Hello(0x2000)
+    code = h[6:]
+    kup = bytes([ 0xF2,0x56,1,1,0x40,0x20,0,0,0,0 ]) + b"hello\0\0\0"
+    files = { "a.pgz":b"Z" + h + (0x2000).to_bytes(3,"little") + bytes(3),
+              "b.pgx":b"PGX\x03" + (0x2000).to_bytes(4,"big") + code,
+              "c.kup":(kup + bytes(0x40 - len(kup)) + code).ljust(0x2000,b"\0") }
+    for name,data in files.items():
+        m.Run("-load",m.Put(name,data),frames = 400)
+        if m.memory[TEXT + 0xC00:TEXT + 0xC02] != b"HI": raise Failed(name + " didn't run")
+    m.Run("-load",m.Put("d.bas",b'10 for i=1 to 3\n20 print "line";i\n30 next\n'),frames = 900)
+    m.Has("line1","line2","line3")
+    return "4 kinds"
 
 def Main(words):
     if not os.path.exists(PROGRAM): sys.exit("Build it first : make -C source/f256 emulator")

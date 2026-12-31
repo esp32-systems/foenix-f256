@@ -96,6 +96,7 @@ uint8_t F256PS2Read(int reg,bool peek);
 void F256PS2Write(int reg,uint8_t data);
 void F256PS2Key(uint8_t usbCode,bool isDown);                                        // On the F256Jr
 void F256PS2Frame(void);
+bool F256PS2Started(void);
 void F256UartReset(void);
 uint8_t F256UartRead(int reg,bool peek);
 void F256UartWrite(int reg,uint8_t data);

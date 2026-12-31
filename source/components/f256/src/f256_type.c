@@ -217,7 +217,7 @@ const char *F256StartProgram(const char *name,uint8_t *data,int size,bool run) {
 static bool _IsReady(void) {
     const uint8_t *r = tinyVicky.display.control;
     const uint32_t cursor = r[0x14] | (r[0x16] << 8) | ((r[0x10] & 1) << 16);
-    if (cursor != cursorWas || (r[0x10] & 1) == 0 || r[0x14] != 0) still = 0; else still++;
+    if (cursor != cursorWas || (r[0x10] & 1) == 0 || r[0x14] != 0 || (f256.model == F256_JR && !F256PS2Started())) still = 0; else still++;
     cursorWas = cursor;
     return still >= STILL_FRAMES;
 }
