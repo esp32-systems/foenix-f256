@@ -1,0 +1,18 @@
+  -speed <n>       run at n times the speed (1-16) ; 0 is flat out
+  -frames <n>      run for n frames, then close
+  -model <k or jr> an F256K (the usual one), or an F256Jr
+  -c816            have a 65C816, not a 65C02
+  -switches <hex>  the DIP switches that are on
+  -expansion       have 256K of RAM in the expansion socket
+  -cart <file>     or a cartridge, on the storage
+  -sd <name>       an SD card : an image on the storage, or a directory of it
+  -newsd <image> <MB>  make an empty one (64 to 2047), and use it
+  -flash <block> <file>  put a file, on the PC, in the flash (hex, 40 to 7F)
+  -load <file>     start a program, a file on the PC : .pgz .pgx .kup or .bas
+  -type <text>     type this ; \n is RETURN
+  -test <file>     run a program instead of the kernel, until its STP
+  -screenshot <file>   save the display, as a PPM file on the PC, when it closes
+  -wav <file>      record the sound, on the PC, instead of playing it
+  -dump <file>     save memory when it closes
+
+Example : f256 -sd games -load games/balls.pgz

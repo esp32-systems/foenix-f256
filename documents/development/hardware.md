@@ -1,0 +1,61 @@
+# The hardware
+
+What is known of the real F256, and where from. **M** is Peter Weingartner's reference manual (Wildbits' `pjw-hardware-manual`), **K** the MicroKernel's source, which runs on real ones, **D** Foenix Retro's own documentation, and **J** the notes in the manual's repository by the machine's designer. Where nothing says, what is done here is marked **guess**.
+
+## Clocks
+
+| | | |
+| --- | --- | --- |
+| Dots | 25.175MHz | M |
+| CPU | 6.29375MHz, a quarter of it | K (`cpu.asm` : 6.3MHz) |
+| 60Hz | 640 x 480 : 800 dots by 525 lines, so 200 cycles a line and 105,000 a frame | M says 640 x 480 at 60Hz with those dots ; the totals are VGA's |
+| 70Hz | 640 x 400 : 800 by 449, so 89,800 cycles a frame | The same |
+| PSG | 3.579545MHz | M |
+| SID | 1.022714MHz | M |
+| OPL3 | 14.31818MHz | The chip's |
+
+## Memory
+
+| | | |
+| --- | --- | --- |
+| Physical | RAM `$000000`, flash `$080000`, expansion `$100000` to `$13FFFF` | M |
+| CPU | Eight slots of 8K. `$0000` is the MMU's control, `$0001` the I/O's, and `$0008` to `$000F` the LUT being edited, if bit 7 of `$0000` is on | M |
+| `$C000` | I/O, unless bit 2 of `$0001` is on. Bits 0 and 1 are its page | M |
+| Turned on | Every LUT is RAM 0 to 7, but the last slot is flash block `$7F` | M |
+| Reset button | The LUTs stay as they are | M |
+| Reset, and `$0000` | It goes to 0, so LUT 0 is used, and `$0001` too | **guess** : the kernel needs its own block in slot 7 |
+
+## Interrupts
+
+Three groups of 8 at `$D660`, with pending, polarity, edge and mask. Pending is set whether it is masked or not, and writing a 1 clears it (M). The kernel sets edge for all and leaves polarity as it was (K), so a device here is taken to be sending a pulse, whichever polarity is set. With edge off it stays pending as long as the device asks (**guess** for groups 0 and 1).
+
+## The picture
+
+| | | |
+| --- | --- | --- |
+| Lines | The line interrupt and the beam count 480 (or 400) lines, and graphics are 2 of them each | M |
+| Text | Shifted by the border, so that the first character is still seen | M |
+| Doubled | A row of the matrix is then 40 characters across, not 80 | M is not clear. The owner's `junior-emulator` does it |
+| Order | Sprites 0, layer 0, sprites 1, layer 1, sprites 2, layer 2, sprites 3, from the front | M |
+| Two sprites | The lower number is in front, whatever their layers | M |
+| Sprites' place | 32 is the screen's edge | M |
+| Colour 0 | Clear, in all of them | M |
+| Text over graphics | Its background is clear, or with FON_OVLY only its colour 0 is | M |
+| The cursor's colour | From the colour matrix | M. `$D013` is a register for it in K's names, but M says it has none |
+| A bitmap's stride | Always 320 | M |
+
+## DMA
+
+The CPU is stopped while it works, and it only works in the vertical blank (J) : about 45K copied or 136K filled in each. M says only to wait for the busy bit. Here it is all done at once, in no time. See `limits.md`.
+
+## The F256K's keyboard
+
+The second 6522, at `$DB00` : port A drives a column low, and port B reads it. Two keys' rows are on bit 7 of the first 6522's port B. The table is in K (`kbd_f256k.asm`).
+
+## SD card
+
+SPI at `$DD00` (control : bit 0 selects, bit 7 is busy) and `$DD01` (data). M. `$D6A0` bits 5 and 6 are card detect and write protect in M ; K's comments put them a bit higher, and it doesn't use them.
+
+## Program files
+
+`.pgz`, `.pgx` and `.kup` are described in D (`programming-file-formats.md`).
