@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+# *******************************************************************************************
+# *******************************************************************************************
+#
+#       Name :      f256test.py
+#       Purpose :   Runs the automatic tests of the PC's emulator, and says which pass.
+#       Date :      31st December 2026
+#       Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
+#
+# *******************************************************************************************
+# *******************************************************************************************
+#
+#       python3 f256test.py [part of a name] ...
+#
+#       Needs build/f256, and 64tass. Those that say so need the firmware too (getroms.py). Each has a storage
+#       directory of its own, in build/tests. See documents/development/tests.md.
+#
+import os,random,shutil,subprocess,sys,time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE,"../.."))
+PROGRAM = os.path.join(ROOT,"build","f256")
+WORK = os.path.join(ROOT,"build","tests")
+SOURCES = os.path.join(ROOT,"source","tests")
+CPU_TESTS = os.path.join(ROOT,"build","dormann-7954e2dbb49c469ea286070bf46cdd71aeb29e4b","bin_files")
+RAM,TEXT,COLOURS = 0x10000,0x90000,0x92000                                      # In a -dump
+RESULTS = 0x7E00                                                                # What check.inc has
+
+class Failed(Exception): pass
+
+TESTS = []
+def Test(description):
+    def Add(function): TESTS.append((function.__name__,description,function))
+    return Add
+
+#
+#       Running it. The storage is build/tests/<test>, which starts empty.
+#
+class Machine:
+    def __init__(self,name):
+        self.storage = os.path.join(WORK,name)
+        shutil.rmtree(self.storage,ignore_errors = True)
+        os.makedirs(self.storage)
+
+    def Path(self,name): return os.path.join(self.storage,name)
+
+    def Put(self,name,data):
+        os.makedirs(os.path.dirname(self.Path(name)),exist_ok = True)
+        with open(self.Path(name),"wb") as f: f.write(data)
+        return self.Path(name)
+
+    def Assemble(self,source,name = "test.prg",options = ("--cbm-prg",)):
+        r = subprocess.run([ "64tass","-q",*options,"-o",self.Path(name),os.path.join(SOURCES,source) ],capture_output = True,text = True)
+        if r.returncode != 0: raise Failed(r.stdout + r.stderr)
+        return self.Path(name)
+
+    def Run(self,*options,frames = 600,speed = 0):                              # What it said, and its memory
+        dump,picture = self.Path("dump.bin"),self.Path("picture.ppm")
+        r = subprocess.run([ PROGRAM,"-storage",self.storage,"-headless","-speed",str(speed),"-frames",str(frames),
+                             "-dump",dump,"-screenshot",picture,*options ],capture_output = True,text = True,timeout = 300)
+        if r.returncode != 0: raise Failed("it ended with {0} : {1}".format(r.returncode,(r.stdout + r.stderr)[-500:]))
+        with open(dump,"rb") as f: self.memory = f.read()
+        with open(picture,"rb") as f: self.picture = f.read()[-1280 * 720 * 3:]
+        return r.stdout + r.stderr
+
+    def Lines(self,rows = range(60)):                                           # The text on the screen
+        text = self.memory[TEXT:TEXT + 4800]
+        return [ "".join(chr(c) if 32 <= c < 127 else "." for c in text[y * 80:y * 80 + 80]).rstrip() for y in rows ]
+
+    def Has(self,*lines):                                                       # Each is a whole line of it, in this order
+        shown = self.Lines()
+        at = 0
+        for line in lines:
+            while at < len(shown) and shown[at] != line: at += 1
+            if at == len(shown): raise Failed("there is no '{0}' in\n{1}".format(line,"\n".join(s for s in shown if s)))
+            at += 1
+
+    def Pixel(self,x,y):                                                        # Of 640 x 480 : $RRGGBB. Even ones are exact.
+        at = ((y * 3 // 2) * 1280 + 160 + x * 3 // 2) * 3
+        return int.from_bytes(self.picture[at:at + 3],"big")
+
+    def Checks(self,output):                                                    # What check.inc's programs leave
+        if "Stopped" not in output: raise Failed("it didn't finish")
+        done,wrong = self.memory[RESULTS],self.memory[RESULTS + 1]
+        if done == 0 or wrong != 0:
+            r = self.memory[RESULTS + 2:]
+            raise Failed("{0} of {1} wrong : ".format(wrong,done) + ", ".join("{0} is ${1:02X}, not ${2:02X}".format(*r[i * 3:i * 3 + 3])
+                                                                               for i in range(min(wrong,30))))
+        return "{0} checks".format(done)
+
+# *******************************************************************************************
+#
+#                                          The processor
+#
+# *******************************************************************************************
+
+def Dormann(m,name,success,*options):                                           # A STP where it gets to if it is right
+    path = os.path.join(CPU_TESTS,name)
+    if not os.path.exists(path): return "skipped"
+    with open(path,"rb") as f: image = bytearray(f.read())
+    image[success] = 0xDB
+    out = m.Run("-start","400","-test",m.Put("test.prg",bytes(2) + image),*options,frames = 1200)
+    if "Stopped at ${0:04X}".format(success + 1) not in out: raise Failed(out.strip().split("\n")[-2])
+    return "all of it"
+
+@Test("Klaus Dormann's 6502 test, in the F256's memory")
+def dormann6502(m): return Dormann(m,"6502_functional_test.bin",0x3469)
+
+@Test("His test of what a 65C02 adds")
+def dormann65c02(m): return Dormann(m,"65C02_extended_opcodes_test.bin",0x24F1)
+
+@Test("The 6502 test, with a 65C816")
+def dormann65816(m): return Dormann(m,"6502_functional_test.bin",0x3469,"-c816")
+
+# *******************************************************************************************
+#
+#                                          The machine
+#
+# *******************************************************************************************
+
+@Test("The MMU and the I/O pages")
+def memory(m): return m.Checks(m.Run("-test",m.Assemble("machine/memory.asm")))
+
+@Test("The same, with a 65C816")
+def memory816(m): return m.Checks(m.Run("-c816","-test",m.Assemble("machine/memory.asm")))
+
+@Test("Arithmetic, DMA, timers, interrupts, the clock, random numbers")
+def system(m): return m.Checks(m.Run("-test",m.Assemble("machine/system.asm")))
+
+# *******************************************************************************************
+#
+#       The picture : random ones, compared with a slow and simple model of TinyVicky. This is written from
+#       the manual, a pixel at a time, and shares nothing with the C.
+#
+# *******************************************************************************************
+
+class Scene:
+    def __init__(self,seed):
+        r = self.random = random.Random(seed)
+        self.ram = bytearray(0x10000)                                           # Up to $5000 is the program's
+        for at in range(0x5000,0x10000):
+            if r.random() < 0.6: self.ram[at] = r.randrange(256)
+        self.io = { (page,0xC000):bytearray(4800) for page in (2,3) }
+        for matrix in self.io.values(): matrix[:] = r.randbytes(4800)
+        self.fonts = r.randbytes(0x1000)
+        self.luts = r.randbytes(0x1000)
+        self.text = r.randbytes(0x80)
+        self.gamma = r.randbytes(0x300)
+        self.control = bytearray(24)
+        self.bitmaps,self.maps,self.sets,self.sprites = bytearray(24),bytearray(36),bytearray(32),bytearray(512)
+        self.Choose()
+
+    def Address(self,step = 1): return self.random.randrange(0x5000,0xF000,step).to_bytes(3,"little")
+
+    def Choose(self):
+        r = self.random
+        self.control[0] = r.choice((0x01,0x3C,0x3C,0x3F,0x7C,0x2C,0x34,0x3F))
+        self.control[1] = r.randrange(64) & 0x36                                # (Not 70Hz : that is tested by itself)
+        self.control[2] = r.choice((0,1,2,4,5,6)) | (r.choice((0,1,2,4,5,6)) << 4)
+        self.control[3] = r.choice((0,1,2,4,5,6))
+        if r.random() < 0.4: self.control[4:10] = bytes([ 1 ]) + r.randbytes(3) + bytes([ r.randrange(16) * 2,r.randrange(16) * 2 ])
+        self.control[13:16] = r.randbytes(3)
+        if r.random() < 0.5: self.control[0x10:0x18] = bytes([ 9,0,r.randrange(256),0,r.randrange(40),0,r.randrange(30),0 ])
+        for i in range(3):
+            self.bitmaps[i * 8:i * 8 + 4] = bytes([ 1 | (r.randrange(4) << 1) ]) + self.Address()
+            self.maps[i * 12:i * 12 + 12] = (bytes([ r.choice((0x01,0x11)) ]) + self.Address(2) + bytes([ r.randrange(1,64),0,r.randrange(1,64),0 ])
+                                             + r.randrange(1024).to_bytes(2,"little") + r.randrange(1024).to_bytes(2,"little"))
+        for i in range(8): self.sets[i * 4:i * 4 + 4] = self.Address() + bytes([ r.choice((0,8)) ])
+        for i in range(64):
+            if r.random() < 0.5: continue
+            self.sprites[i * 8:i * 8 + 8] = (bytes([ 1 | (r.randrange(64) << 1) ]) + self.Address() + r.randrange(360).to_bytes(2,"little")
+                                             + r.randrange(280).to_bytes(2,"little"))
+
+    def Program(self,scene):
+        entries = [ (0,0xD100,self.bitmaps),(0,0xD200,self.maps),(0,0xD280,self.sets),(0,0xD900,self.sprites),(0,0xD800,self.text),
+                    (1,0xC000,self.fonts),(1,0xD000,self.luts) ]
+        entries += [ (0,0xC000 + i * 0x400,self.gamma[i * 256:i * 256 + 256]) for i in range(3) ]
+        entries += [ (page,at,data) for (page,at),data in self.io.items() ]
+        entries += [ (0,0xD000,self.control) ]
+        listed = b"".join(bytes([ page ]) + at.to_bytes(2,"little") + len(data).to_bytes(2,"little") + data for page,at,data in entries)
+        ram = bytearray(self.ram)
+        ram[0x1000:0x1000 + len(scene) + len(listed) + 1] = scene + listed + b"\xFF"
+        self.ram = ram + bytes(0x70000)                                         # What the graphics are made from
+        assert 0x1000 + len(scene) + len(listed) < 0x6000
+        return bytes(2) + ram
+
+    #
+    #       Colours are $RRGGBB, and None is clear.
+    #
+    def Colour(self,lut,n):
+        at = lut * 1024 + n * 4
+        return None if n == 0 else int.from_bytes(self.luts[at:at + 3],"little")
+
+    def Read(self,registers,at): return int.from_bytes(registers[at:at + 3],"little")
+
+    def Bitmap(self,i,x,y):
+        r = self.bitmaps[i * 8:]
+        return self.Colour((r[0] >> 1) & 3,self.ram[self.Read(r,1) + y * 320 + x])
+
+    def Tile(self,i,x,y):
+        r = self.maps[i * 12:]
+        size = 8 if r[0] & 0x10 else 16
+        scrolls = [ r[at] | (r[at + 1] << 8) for at in (8,10) ]
+        fine = [ (s & 15) >> 1 if size == 8 else s & 15 for s in scrolls ]
+        x += (scrolls[0] >> 4) * size + fine[0]
+        y += (scrolls[1] >> 4) * size + fine[1]
+        at = self.Read(r,1) + ((y // size % r[6]) * r[4] + x // size % r[4]) * 2
+        tile,attributes = self.ram[at],self.ram[at + 1]
+        s = self.sets[(attributes & 7) * 4:]
+        x,y = x % size,y % size
+        if s[3] & 8: at = ((tile >> 4) * size + y) * 16 * size + (tile & 15) * size + x
+        else: at = (tile * size + y) * size + x
+        return self.Colour((attributes >> 3) & 3,self.ram[self.Read(s,0) + at])
+
+    def Sprite(self,x,y):                                                       # The first there, and its layer
+        for i in range(64):
+            r = self.sprites[i * 8:i * 8 + 8]
+            size = (32,24,16,8)[(r[0] >> 5) & 3]
+            sx,sy = x + 32 - (r[4] | (r[5] << 8)),y + 32 - (r[6] | (r[7] << 8))
+            if not r[0] & 1 or not 0 <= sx < size or not 0 <= sy < size: continue
+            colour = self.Colour((r[0] >> 1) & 3,self.ram[self.Read(r,1) + sy * size + sx])
+            if colour is not None: return colour,(r[0] >> 3) & 3
+        return None,None
+
+    def Graphics(self,x,y):
+        on = self.control[0]
+        sprite,where = self.Sprite(x,y) if on & 0x20 else (None,None)
+        for layer in range(4):
+            if where == layer: return sprite
+            if layer == 3: break
+            which = (self.control[2] & 7,(self.control[2] >> 4) & 7,self.control[3] & 7)[layer]
+            colour = None
+            if which < 4 and on & 0x08: colour = self.Bitmap(which,x,y)
+            if which >= 4 and on & 0x10: colour = self.Tile(which - 4,x,y)
+            if colour is not None: return colour
+        return self.Read(self.control,13)
+
+    def Character(self,x,y):                                                    # Its colour, and if that is the background, its number
+        double = self.control[1]
+        x >>= (double >> 1) & 1;y >>= (double >> 2) & 1
+        columns = 40 if double & 2 else 80
+        column,row = x >> 3,y >> 3
+        at = row * columns + column
+        c,colours = self.io[2,0xC000][at],self.io[3,0xC000][at]
+        cursor = self.control[0x10:]
+        if cursor[0] & 1 and (column,row) == (cursor[4],cursor[6]): c = cursor[2]
+        on = self.fonts[(0x800 if double & 0x20 else 0) + c * 8 + (y & 7)] & (0x80 >> (x & 7))
+        n = (colours >> 4) * 4 if on else 0x40 + (colours & 15) * 4
+        return int.from_bytes(self.text[n:n + 3],"little"),None if on else colours & 15
+
+    def Pixel(self,x,y):
+        on,more = self.control[0],self.control[1]
+        width,height = (self.control[8],self.control[9]) if self.control[4] & 1 else (0,0)
+        if x < width or x >= 640 - width or y < height or y >= 480 - height: colour = self.Read(self.control,5)
+        elif not on & 1: colour = self.Graphics(x >> 1,y >> 1)
+        else:
+            colour,background = self.Character(x - width,y - height)
+            if on & 6 == 6 and background is not None and (background == 0 or not more & 0x10): colour = self.Graphics(x >> 1,y >> 1)
+        if on & 0x40: colour = sum(self.gamma[i * 256 + ((colour >> (i * 8)) & 255)] << (i * 8) for i in range(3))
+        return colour
+
+@Test("Random pictures, against a model of TinyVicky")
+def pictures(m):
+    with open(m.Assemble("machine/scene.asm","scene.bin",("--nostart",)),"rb") as f: program = f.read()
+    count = 0
+    for seed in range(24):
+        scene = Scene(seed)
+        m.Run("-start","1000","-test",m.Put("test.prg",scene.Program(program)),frames = 30)
+        for y in range(0,480,6):
+            for x in range(y % 14 // 2 * 2,640,14):
+                wanted,shown = scene.Pixel(x,y),m.Pixel(x,y)
+                if wanted != shown:
+                    raise Failed("picture {0} (control {1}) at {2},{3} is {4:06X}, not {5:06X}".format(seed,scene.control[:4].hex(),x,y,shown,wanted))
+                count += 1
+    return "{0} pixels of 24 pictures".format(count)
+
+# *******************************************************************************************
+#
+#                                       With the firmware
+#
+# *******************************************************************************************
+
+@Test("The kernel, and typing in SuperBASIC")
+def basic(m):
+    m.Run("-type","print 6*7\\n10 for i=1 to 3:print i,i*i:next\\nrun\\n",frames = 900)
+    m.Has("print 6*7","42","10 for i=1 to 3:print i,i*i:next","run","1       1","2       4","3       9")
+
+def Main(words):
+    if not os.path.exists(PROGRAM): sys.exit("Build it first : make -C source/f256 emulator")
+    failed = skipped = 0
+    for name,description,function in TESTS:
+        if words and not any(w in name for w in words): continue
+        start = time.time()
+        try:
+            result = function(Machine(name)) or "passed"
+            if result == "skipped": skipped += 1
+        except Failed as e:
+            result = "FAILED : {0}".format(e);failed += 1
+        print("{0:14} {1:64} {2} ({3:.1f}s)".format(name,description,result,time.time() - start),flush = True)
+    print("{0} failed, {1} skipped".format(failed,skipped) if failed or skipped else "All passed")
+    sys.exit(failed != 0)
+
+if __name__ == "__main__": Main(sys.argv[1:])

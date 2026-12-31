@@ -2,32 +2,22 @@
 # *******************************************************************************************
 #
 #       Name :      Makefile
-#       Purpose :   Tests the 65C02 core on the PC with Klaus Dormann's functional tests
-#                   (the 6502 one, and the 65C02 extended opcodes), downloaded at a fixed
-#                   version, in flat memory and in the F256's memory map, and times them.
-#       Date :      13th December 2026
+#       Purpose :   Tests the 65C02 core on the PC with the SingleStepTests project's tests of each
+#                   opcode, which are downloaded. Klaus Dormann's are in f256test.py.
+#       Date :      31st December 2026
 #       Author :    Paul Robson (paul@robsons.org.uk) and claude.ai
 #
 # *******************************************************************************************
 # *******************************************************************************************
 
-BUILD = build
-TESTS_VERSION = 7954e2dbb49c469ea286070bf46cdd71aeb29e4b
-TESTS = $(BUILD)/dormann-$(TESTS_VERSION)
-CC = gcc
-CFLAGS = -O2 -Wall -I../include
+BUILD = ../../../../build/tests/opcodes
 
-all: $(BUILD)/harness $(TESTS)
-	$(BUILD)/harness $(TESTS)/bin_files
+all: $(BUILD)/65c02
+	python3 -I ../../cpu65c02/test/opcodes.py 65c02 $(BUILD)/data-65c02 $(BUILD)/65c02
 
-$(TESTS):
+$(BUILD)/65c02: opcodes.c ../src/c02_state.c ../include/c02_execute.h ../include/cpu65c02.h
 	mkdir -p $(BUILD)
-	git clone -q https://github.com/Klaus2m5/6502_65C02_functional_tests $(TESTS)
-	git -C $(TESTS) checkout -q $(TESTS_VERSION)
-
-$(BUILD)/harness: harness.c dormann.c memory_flat.c memory_f256.c ../src/c02_state.c ../include/c02_execute.h ../include/cpu65c02.h f256_memory.h
-	mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) -o $@ harness.c dormann.c memory_flat.c memory_f256.c ../src/c02_state.c
+	gcc -O2 -Wall -I../include -o $@ opcodes.c ../src/c02_state.c
 
 clean:
 	rm -rf $(BUILD)

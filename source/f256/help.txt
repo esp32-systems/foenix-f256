@@ -11,6 +11,7 @@
   -load <file>     start a program, a file on the PC : .pgz .pgx .kup or .bas
   -type <text>     type this ; \n is RETURN
   -test <file>     run a program instead of the kernel, until its STP
+  -start <hex>     where to start it, if not at its first byte
   -screenshot <file>   save the display, as a PPM file on the PC, when it closes
   -wav <file>      record the sound, on the PC, instead of playing it
   -dump <file>     save memory when it closes

@@ -34,6 +34,7 @@ static uint8_t codec[3];
 static uint8_t serialOut = 0;                                                       // The IEC bus
 static uint8_t padControl = 0,padData[8];
 static uint16_t randomNumber = 0xACE1,seed = 0;
+static uint64_t randomTime = 0;                                                     // When it was last read, or given the seed
 static uint8_t switches = 0;                                                        // 1 is on
 static uint8_t sticks[F256_JOYSTICKS];
 static int pads[F256_PADS] = { -1,-1,-1,-1 };
@@ -119,7 +120,10 @@ static uint8_t _ReadSystem(int reg,uint64_t now,bool peek) {
     static const uint8_t version[7] = { '0',0x00,0x14,0x00,0x01,0x00,0x00 };
     switch (reg) {
         case 0:     return (systemRegisters[0] & 0x1F) | (F256CardThere() ? 0 : CARD_NOT_THERE);
-        case 4:     if (!peek && (systemRegisters[6] & 1)) for (int i = 0;i < 1 + (int)(now & 15);i++) _NextRandom();
+        case 4:     if (!peek && (systemRegisters[6] & 1)) {                    // It is going on all the time.
+                        for (int i = 1 + (int)((now - randomTime) & 15);i > 0;i--) _NextRandom();
+                        randomTime = now;
+                    }
                     return randomNumber;
         case 5:     return randomNumber >> 8;
         case 6:     return 0x80;                                                    // It is ready.
@@ -134,7 +138,7 @@ static void _WriteSystem(int reg,uint8_t d,uint64_t now) {
     systemRegisters[reg] = d;
     if (reg == 4) seed = (seed & 0xFF00) | d;
     if (reg == 5) seed = (seed & 0xFF) | (d << 8);
-    if (reg == 6 && (d & 2)) randomNumber = (seed != 0) ? seed : 1;
+    if (reg == 6 && (d & 2)) { randomNumber = (seed != 0) ? seed : 1;randomTime = now; }
     if (reg < 2) F256SoundSystem(systemRegisters[0],systemRegisters[1],now);
     if (reg == 0 && (was & RESET_BIT) && !(d & RESET_BIT) && systemRegisters[2] == 0xDE && systemRegisters[3] == 0xAD) {
         f256.resetWanted = true;F256StopCPU();

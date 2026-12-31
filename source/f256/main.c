@@ -28,6 +28,7 @@
 //          -type <text>        Type this once BASIC is ready. \n is RETURN
 //          -test <file>        Put a program (on the PC) in memory before anything runs, and start it
 //                              instead of the kernel : its first two bytes are the address. It ends with STP
+//          -start <hex>        Where to start it, if not at that address
 //          -screenshot <file>  Save the display (a PPM file on the PC) when it closes
 //          -wav <file>         Record the sound (on the PC) instead of playing it : exact at any speed
 //          -dump <file>        Save memory when it closes : 64K as the CPU sees it, then all the RAM, then
@@ -54,6 +55,7 @@
 static int speed = -1;                                                              // -speed
 static uint32_t framesWanted = 0;                                                   // -frames, 0 for no limit
 static const char *pictureFile = NULL;                                              // -screenshot
+static int testStart = -1;                                                          // -start
 static const char *testFile = NULL,*dumpFile = NULL;                                // -test, -dump
 static const char *programFile = NULL,*typeText = NULL;                             // -load, -type
 
@@ -124,6 +126,7 @@ static bool _Options(void) {
             if (error != 0) { LOG("Can't make %s (%d)",value,error);ok = false; } else ok = _InsertCard(value) && ok;
         }
         if (strcmp(option,"-test") == 0) testFile = value;
+        if (strcmp(option,"-start") == 0) testStart = strtol(value,NULL,16);
         if (strcmp(option,"-load") == 0) programFile = value;
         if (strcmp(option,"-type") == 0) typeText = value;
         if (strcmp(option,"-dump") == 0) dumpFile = value;
@@ -190,7 +193,7 @@ static bool _StartTest(void) {
     F256WriteMemory(0,0x80);F256WriteMemory(15,7);F256WriteMemory(0,0);
     for (int i = 2;i < size && address + i - 2 < 0x10000;i++) F256WritePhysical(address + i - 2,data[i]);
     F256GetRegisters();
-    c02.pc = address;c02.s = 0xFF;
+    c02.pc = (testStart < 0) ? address : testStart;c02.s = 0xFF;
     F256PutRegisters();
     free(data);
     return true;
@@ -289,6 +292,10 @@ int MAINPROGRAM(void) {
     }
     if (pictureFile != NULL && !_SavePicture()) return 1;
     if (dumpFile != NULL && !_SaveMemory()) return 1;
+    if (testFile != NULL) {
+        F256GetRegisters();
+        LOG("%s at $%04X",F256IsStopped() ? "Stopped" : "Still running",c02.pc);
+    }
     F256Close();
     return 0;
 }
