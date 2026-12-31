@@ -159,7 +159,7 @@ Main            write   $DE00,$34,$12,$78,$56, $0A,0,$39,$30, $FF,$FF,$FF,$FF,2,
                 sei
                 check   33,ticks,100
                 check   34,lines,10
-                check   35,$53,100                          ; The line it was on when that interrupt came
+                check   35,$53,135                          ; The beam's row then, which is from the sync, 35 lines before
                 stz     $D018
 ;
 ;               Timer 1 counts frames

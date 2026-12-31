@@ -204,7 +204,7 @@ class Scene:
         fine = [ (s & 15) >> 1 if size == 8 else s & 15 for s in scrolls ]
         x += (scrolls[0] >> 4) * size + fine[0]
         y += (scrolls[1] >> 4) * size + fine[1]
-        at = self.Read(r,1) + ((y // size % r[6]) * r[4] + x // size % r[4]) * 2
+        at = self.Read(r,1) + (y // size * r[4] + x // size + 1) * 2       # (One on : see hardware.md.)
         tile,attributes = self.ram[at],self.ram[at + 1]
         s = self.sets[(attributes & 7) * 4:]
         x,y = x % size,y % size

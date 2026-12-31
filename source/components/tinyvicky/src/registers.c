@@ -99,6 +99,14 @@ bool TVIsMine(uint16_t a) {
 }
 
 /**
+ * @brief      The beam's row, as a program reads it. This is counted from the sync, but the line that interrupts is
+ *             counted from the top of the picture : the F256's own ball demo only works like that.
+ */
+static int _Row(void) {
+    return (tinyVicky.line + ((tinyVicky.display.control[1] & TV_70HZ) ? TV_TOP_70 : TV_TOP)) % TVLines();
+}
+
+/**
  * @brief      Read a register, or memory on page 0.
  *
  * @param[in]  column  Where the beam is across the line, in dots
@@ -107,8 +115,8 @@ uint8_t TVRead(uint16_t a,int column) {
     switch (a) {
         case 0xD018: return column;
         case 0xD019: return column >> 8;
-        case 0xD01A: return tinyVicky.line;
-        case 0xD01B: return tinyVicky.line >> 8;
+        case 0xD01A: return _Row();
+        case 0xD01B: return _Row() >> 8;
     }
     if (a >= 0xD000) {
         const uint8_t *r = _Register(a);

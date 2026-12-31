@@ -17,6 +17,8 @@
 #define TV_LINES_70         (449)                                                   // and at 70Hz.
 #define TV_SHOWN            (480)
 #define TV_SHOWN_70         (400)
+#define TV_TOP              (35)                                                    // Lines from the sync to the picture
+#define TV_TOP_70           (37)
 #define TV_PAGE             (0x2000)                                                // Each of its pages of memory
 #define TV_SPRITES          (64)
 

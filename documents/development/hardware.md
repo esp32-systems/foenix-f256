@@ -33,7 +33,8 @@ Three groups of 8 at `$D660`, with pending, polarity, edge and mask. Pending is 
 
 | | | |
 | --- | --- | --- |
-| Lines | The line interrupt and the beam count 480 (or 400) lines, and graphics are 2 of them each | M |
+| Lines | The line interrupt counts from the top of the picture, 480 lines (or 400), and graphics are 2 of them each | M |
+| The beam's row | It counts from the sync, so the top of the picture is row 35 (37 at 70Hz) | **guess**, from the community's bouncing balls demo : it waits for row 524, takes 5 lines, and only then asks for an interrupt at line 0, which still has to come in that frame. M doesn't say. The 35 is VGA's |
 | Text | Shifted by the border, so that the first character is still seen | M |
 | Doubled | A row of the matrix is then 40 characters across, not 80 | M is not clear. The owner's `junior-emulator` does it |
 | Order | Sprites 0, layer 0, sprites 1, layer 1, sprites 2, layer 2, sprites 3, from the front | M |
@@ -42,11 +43,12 @@ Three groups of 8 at `$D660`, with pending, polarity, edge and mask. Pending is 
 | Colour 0 | Clear, in all of them | M |
 | Text over graphics | Its background is clear, or with FON_OVLY only its colour 0 is | M |
 | The cursor's colour | From the colour matrix | M. `$D013` is a register for it in K's names, but M says it has none |
+| Tile maps | They start a tile to the right of what M says : a map with no scroll shows its entry 1 first. A row that is too short goes on into the next one, not back to its start | Two released games (Match It, with 16 pixel tiles, and Which Rules the Night, with 8) are only right like that, and the RPG demo's maps have an extra entry at the end. FoenixIDE's notes call it a fault of the FPGA's |
 | A bitmap's stride | Always 320 | M |
 
 ## DMA
 
-The CPU is stopped while it works, and it only works in the vertical blank (J) : about 45K copied or 136K filled in each. M says only to wait for the busy bit. Here it is all done at once, in no time. See `limits.md`.
+The CPU is stopped while it works, and it only works in the vertical blank (J) : about 45K copied or 136K filled in each. M says only to wait for the busy bit. That is how it is here : 16 bytes copied, or 48 filled, in 3 cycles.
 
 ## The F256K's keyboard
 

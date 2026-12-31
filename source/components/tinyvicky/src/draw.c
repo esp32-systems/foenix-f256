@@ -115,21 +115,21 @@ static void KEEPINRAM(_DrawBitmap)(const uint8_t *r,int y) {
 }
 
 /**
- * @brief      One of the three maps of tiles.
+ * @brief      One of the three maps of tiles. The chip starts a tile further on than its registers say, and doesn't
+ *             go back to the start of a row, or the map, at its end : what is next in memory is shown. Programs are made
+ *             for that (see hardware.md).
  *
  * @param[in]  sets  The eight sets' registers
  */
 static void KEEPINRAM(_DrawMap)(const uint8_t *r,const uint8_t (*sets)[4],int y) {
     const int size = (r[0] & 0x10) ? 8 : 16,shift = (size == 8) ? 3 : 4;
-    const int across = _Get16(r + 4) & 0x3FF,down = _Get16(r + 6) & 0x3FF;
-    if (across == 0 || down == 0) return;
+    const int across = _Get16(r + 4) & 0x3FF;
     int sx = _Get16(r + 8) & 0x3FFF,sy = _Get16(r + 10) & 0x3FFF;                   // Tiles from bit 4, and pixels below it,
     if (size == 8) { sx >>= 1;sy >>= 1; }                                           // which for the small ones are bits 1 to 3.
     const int py = y + sy,inTile = py & (size - 1);
-    const uint32_t map = _Get24(r + 1) + ((py >> shift) % down) * across * 2;
-    int column = (sx >> shift) % across,px = sx & (size - 1);
-    for (int x = 0;x < GRAPHICS_WIDTH;) {
-        const uint32_t at = map + column * 2;
+    uint32_t at = _Get24(r + 1) + ((py >> shift) * across + (sx >> shift) + 1) * 2;
+    int px = sx & (size - 1);
+    for (int x = 0;x < GRAPHICS_WIDTH;at += 2) {
         const int entry = ram[at & ramMask] | (ram[(at + 1) & ramMask] << 8);
         const uint8_t *set = sets[(entry >> 8) & 7];
         const uint32_t *lut = colours[(entry >> 11) & 3];
@@ -142,7 +142,6 @@ static void KEEPINRAM(_DrawMap)(const uint8_t *r,const uint8_t (*sets)[4],int y)
             if (c != 0) graphics[x] = lut[c];
         }
         px = 0;
-        if (++column == across) column = 0;
     }
 }
 
