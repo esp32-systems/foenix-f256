@@ -45,6 +45,7 @@
 //      LOAD <name>                 Start a program on the storage, once BASIC is ready
 //      TYPE [text]                 OK <0|1> : type this, once BASIC is ready. 1 if it still is
 //      JOY <n> <buttons>           Hold a joystick's buttons, until the next JOY
+//      MOUSE <x> <y> [buttons]     Move the mouse, right and down, 16 bits each
 //      PAUSE, RESUME               Stop and start the F256
 //      RUN <frames>                Run that many frames, then pause
 //      C816 [0|1]                  OK <n> : a 65C816, once it is reset, or not
@@ -374,6 +375,13 @@ static void _Type(void) {
     _Reply("OK");_AddText(" %X",F256IsTyping());
 }
 
+static void _Mouse(void) {
+    uint32_t x,y,buttons = 0;
+    if (!_Number(1,&x) || !_Number(2,&y) || (argumentCount > 3 && !_Number(3,&buttons))) { _Error("arguments",0);return; }
+    F256MouseMoved((int16_t)x,(int16_t)y,0,buttons);
+    _Reply("OK");
+}
+
 static void _Joystick(void) {
     uint32_t n,buttons;
     if (!_Number(1,&n) || !_Number(2,&buttons) || n >= F256_JOYSTICKS) { _Error("arguments",0);return; }
@@ -588,6 +596,7 @@ static void _Execute(void) {
     else if (strcmp(word,"CART") == 0) _Cartridge();
     else if (strcmp(word,"LOAD") == 0) _Load();
     else if (strcmp(word,"TYPE") == 0) _Type();
+    else if (strcmp(word,"MOUSE") == 0) _Mouse();
     else if (strcmp(word,"JOY") == 0) _Joystick();
     else if (strcmp(word,"PAUSE") == 0) { F256Pause(true);F256DrawNextFrame();_Reply("OK"); }
     else if (strcmp(word,"RESUME") == 0) { F256Pause(false);_Reply("OK"); }

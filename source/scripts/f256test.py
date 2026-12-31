@@ -15,7 +15,7 @@
 #       Needs build/f256, and 64tass. Those that say so need the firmware too (getroms.py). Each has a storage
 #       directory of its own, in build/tests. See documents/development/tests.md.
 #
-import array,os,random,shutil,subprocess,sys,time,wave
+import array,os,random,shutil,socket,subprocess,sys,time,wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE,"../.."))
@@ -124,6 +124,9 @@ def memory(m): return m.Checks(m.Run("-test",m.Assemble("machine/memory.asm")))
 
 @Test("The same, with a 65C816")
 def memory816(m): return m.Checks(m.Run("-c816","-test",m.Assemble("machine/memory.asm")))
+
+@Test("256K of RAM in the expansion socket")
+def expansion(m): return m.Checks(m.Run("-expansion","-test",m.Assemble("machine/expansion.asm")))
 
 @Test("Arithmetic, DMA, timers, interrupts, the clock, random numbers")
 def system(m): return m.Checks(m.Run("-test",m.Assemble("machine/system.asm")))
@@ -394,6 +397,73 @@ def programs(m):
     m.Run("-load",m.Put("d.bas",b'10 for i=1 to 3\n20 print "line";i\n30 next\n'),frames = 900)
     m.Has("line1","line2","line3")
     return "4 kinds"
+
+@Test("A cartridge, started by its name")
+def cartridge(m):
+    code = Hello(0x2000)[6:]
+    kup = bytes([ 0xF2,0x56,1,1,0x40,0x20,0,0,0,0 ]) + b"hello\0\0\0"
+    m.Put("hello.kup",(kup + bytes(0x40 - len(kup)) + code).ljust(0x2000,b"\0"))
+    m.Run("-cart","/hello.kup","-type","/hello\\n",frames = 900)
+    if m.memory[TEXT + 0xC00:TEXT + 0xC02] != b"HI": raise Failed("it didn't run")
+
+#
+#       These need the control link, to move things while it runs.
+#
+class Link:
+    def __init__(self,m,*options):
+        with socket.socket() as s: s.bind(("localhost",0));port = s.getsockname()[1]
+        self.process = subprocess.Popen([ PROGRAM,"-storage",m.storage,"-headless","-control",str(port),*options ],
+                                        stdout = subprocess.DEVNULL,stderr = subprocess.DEVNULL)
+        for i in range(100):
+            try: self.socket = socket.create_connection(("localhost",port),5);break
+            except OSError: time.sleep(0.05)
+        self.file = self.socket.makefile("rwb");self.socket.settimeout(20)
+        self.Command("HELLO")
+        self.Command("SPEED","4")
+
+    def __enter__(self): return self
+    def __exit__(self,*what): self.socket.close();self.process.kill();self.process.wait()
+
+    def Command(self,*words):
+        self.file.write((" ".join(str(w) for w in words) + "\n").encode());self.file.flush()
+        reply = self.file.readline().decode().strip()
+        if not reply.startswith("OK"): raise Failed("{0} : {1}".format(words[0],reply))
+        return reply[3:]
+
+    def Type(self,text):
+        self.Command("TYPE",text.encode().hex())
+        end = time.time() + 30
+        while self.Command("TYPE") != "0":
+            if time.time() > end: raise Failed("it won't take keys")
+            time.sleep(0.05)
+        time.sleep(0.3)
+
+    def Lines(self): 
+        text = bytes.fromhex(self.Command("IO","2","C000","1000") + self.Command("IO","2","D000","2C0"))
+        return [ text[y * 80:y * 80 + 80].decode("latin-1").rstrip() for y in range(60) ]
+
+@Test("The mouse, from SuperBASIC")
+def mouse(m):
+    with Link(m) as link:
+        link.Type("10 repeat:mdelta x,y,z,a,b,c:until x<>0\\n20 print x;\",\";y;\",\";z\\n".replace("\\n","\n"))
+        link.Type("30 repeat:mouse x,y,z,a,b,c:until a<>0\nrun\n")
+        time.sleep(0.5)
+        link.Command("MOUSE","A","6")                                           # 10 right, 6 down : the kernel halves them
+        time.sleep(0.5);link.Command("MOUSE","0","0","1");time.sleep(0.5)
+        link.Type("print a\n")
+        lines = link.Lines()
+        if "5,3,0" not in lines or "-1" not in lines: raise Failed("/".join(l for l in lines[13:] if l))
+
+@Test("The joysticks, from SuperBASIC")
+def joystick(m):
+    with Link(m) as link:
+        link.Command("JOY","0","14");link.Command("JOY","1","A")                # Left and fire, and right and down
+        link.Type('print joyx(1);",";joyy(1);",";joyb(1);",";peek($dc00);",";peek($dc01)\n')
+        link.Command("JOY","0","0")
+        link.Type('print joyx(1);",";peek($dc01)\n')
+        lines = link.Lines()
+        for line in ("-1,0,-1,235,245","0,245"):
+            if line not in lines: raise Failed("/".join(l for l in lines[13:] if l))
 
 def Main(words):
     if not os.path.exists(PROGRAM): sys.exit("Build it first : make -C source/f256 emulator")

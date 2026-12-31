@@ -65,8 +65,13 @@ void KEEPINRAM(F256KeyboardPort)(uint64_t now) {
     VIASetPortInputs(&f256.via0,VIA_PORT_B,(uint8_t)(~sticks[0] & JOYSTICK_PINS) | (extra ? 0x80 : 0),now);
 }
 
+//
+//      Port A reads its pins, even those that are outputs, and a joystick's switch joins one to ground. The kernel has
+//      them all as outputs, at 1, and reads the second joystick like that.
+//
 static uint8_t KEEPINRAM(_ReadVIA)(VIA *v,int reg,uint64_t now) {
-    const uint8_t data = VIARead(v,reg,now);
+    uint8_t data = VIARead(v,reg,now);
+    if (v == &f256.via0 && (reg == VIA_ORA || reg == VIA_ORA_NH)) data &= ~sticks[1];
     F256UpdateInterrupts(now);
     return data;
 }

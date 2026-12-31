@@ -84,11 +84,14 @@ static int _Joystick(const HIDGAMEPAD *p) {
  */
 void INPUpdate(void) {
     static int32_t lastX,lastY,lastWheel,lastButtons;
-    static bool wasMouse = false;
+    static bool wasMouse = false,wasPad[F256_JOYSTICKS];
     for (int i = 0;i < F256_PADS;i++) {
         const HIDGAMEPAD *p = HIDReadGamepad((i + firstPad) % F256_PADS);
         F256SetPad(i,_Pad(p));
-        if (i < F256_JOYSTICKS) F256SetJoystick(i,_Joystick(p));
+        if (i >= F256_JOYSTICKS) continue;
+        const bool isPad = p != NULL && p->connected;                               // (Without one, the control link's stays.)
+        if (isPad || wasPad[i]) F256SetJoystick(i,_Joystick(p));
+        wasPad[i] = isPad;
     }
     int32_t x,y,buttons;
     if (!HIDGetMouseMovement(&x,&y)) return;

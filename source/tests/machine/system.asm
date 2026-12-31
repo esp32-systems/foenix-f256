@@ -210,6 +210,41 @@ Main            write   $DE00,$34,$12,$78,$56, $0A,0,$39,$30, $FF,$FF,$FF,$FF,2,
                 bne     +
                 check   40,$FFFF,0                          ; (It never moves : this fails)
 +               check   41,$D6A7,$12                        ; An F256K
+;
+;               The serial port, joined to itself : its speed, a byte there and back, and the interrupt for one.
+;
+                write   $D633,$80
+                write   $D630,163,0
+                check   42,$D630,163
+                write   $D633,$03
+                write   $D634,$10
+                write   $D632,$07
+                check   43,$D635,$60
+                lda     #$FF
+                sta     PENDING+1
+                lda     #1
+                sta     $D631
+                lda     #$5E
+                sta     $D630
+                check   44,$D635,$61
+                lda     PENDING+1
+                and     #1
+                sta     $47
+                check   45,$47,1
+                check   46,$D630,$5E
+                check   47,$D635,$60
+;
+;               The pads : none are there, so all their buttons are up, and the clock and port go in order.
+;
+                write   $D880,$05
+                write   $D880,$85
+                lda     $D880
+                and     #$40
+                sta     $48
+                check   48,$48,$40
+                check   49,$D884,$FF
+                check   50,$D885,$0F
+                write   $D880,0
                 finish
 
 Seeded          write   $D6A4,$34,$12,2
