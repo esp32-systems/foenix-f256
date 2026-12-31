@@ -4,15 +4,15 @@ Outstanding work only. **When something is done, take it out of here**, and tick
 
 ## On the PC
 
-- The sound of real music hasn't been listened to, only measured : the three chips' levels beside each other, and the filters.
+- The OPL3 with real music : only a note of it has been measured. The owner listened to the board on 31st December 2026, and the sound seemed right.
 - Try what `limits.md` has under "Written, but not tried".
 - Writing the flash.
 - Compare with a real F256, if somebody has one : everything marked **guess** in `development/hardware.md`.
 
 ## On the board
 
-- **Draw every frame.** The second core waits for the P4's scaler, and isn't short of time : `limits.md` has how many it draws. Less data for each line, or more lines at a time as the Commander X16 has, might do it.
-- Try the mouse, USB pads and the debugger there, and listen to the sound.
+- **Draw every frame** in games too : `limits.md` has how many it does. The second core is full there. A third of it is the sound, and most of that the SIDs.
+- Try the mouse, USB pads and the debugger there.
 
 ## Then
 

@@ -2,6 +2,12 @@
 
 What has changed, newest first.
 
+## 1.1, 31st December 2026
+
+- **The board draws many more of the frames** : all of SuperBASIC's, and 40 to 55 of the 60 in the games tried, where it was 22 to 30. A frame can start before the last is finished, lines are drawn straight into the scaler's strips, tiles and bitmaps are read four pixels at a time, and a line the same as the one above is copied. The pictures are exactly as before.
+- TinyVicky's registers are only copied for a line if they have changed, which leaves more memory free.
+- The owner has listened to the sound on the board.
+
 ## 1.0, 31st December 2026
 
 - **`control.py start` puts programs in `/foenix-f256`**, and not at the top of the card.

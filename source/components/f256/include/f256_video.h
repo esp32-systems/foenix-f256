@@ -24,10 +24,10 @@ void F256VideoFlush(void);                                                      
 //
 //      f256_scaler.c
 //
-#define F256_STRIP           (8)                                                     // Lines
+#define F256_STRIP           (16)                                                    // Lines
 bool F256ScalerAllocate(void);
 bool F256ScalerInitialise(void);
-uint8_t *F256ScalerStrip(void);                                                      // 640 across, blue green red
+uint32_t *F256ScalerStrip(void);                                                      // 640 across, blue green red
 void F256ScalerSet(bool scaled);
 void F256ScalerSend(int y,int lines);
 void F256ScalerWait(void);

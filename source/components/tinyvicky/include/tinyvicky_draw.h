@@ -17,4 +17,4 @@
 bool TVDrawInitialise(void);                                                        // false if there isn't the memory
 void TVDrawSetMemory(const uint8_t *ram,uint32_t size);                             // What pictures are in : a power of 2
 void TVDrawWrite(uint32_t address,uint8_t data);                                    // What TVVideoWrite() was given
-const uint32_t *TVDrawLine(const TVDISPLAY *d,int y);                               // 640 of $RRGGBB. y is 0 to 479
+void TVDrawLine(const TVDISPLAY *d,int y,uint32_t *to);                             // 640 pixels, $RRGGBB

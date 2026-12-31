@@ -12,7 +12,14 @@
 
 ## On the board, not every frame is drawn
 
-The F256 itself runs at its real speed, but the picture isn't sent to the display quickly enough for all of its 60 frames a second. SuperBASIC has about 45 of them, and the games tried have 22 to 30, so what moves in those is less smooth than it should be. The PC draws them all.
+The F256 itself runs at its real speed, but where there is a lot to draw, the board leaves out some of its 60 frames a second. The PC draws them all.
+
+| | Drawn, of 60 | In version 1.0 |
+| --- | --- | --- |
+| SuperBASIC | 60 | 45 |
+| `balls.pgz` | 55 | 30 |
+| Match It | 46 | 22 |
+| Which Rules the Night | 40 | 30 |
 
 ## Written, but not tried
 
@@ -49,4 +56,4 @@ The F256 sees a FAT32 card made from the files, when it is put in. Files changed
 | Match It | | 2.3 times |
 | Which Rules the Night | 65% | 1.55 times |
 
-The second core has the picture, the sound and the USB, and about half of it is free in SuperBASIC. 180K or so of the internal memory is free.
+The second core has the picture, the sound and the USB, and about half of it is free in SuperBASIC. 130K or so of the internal memory is free.

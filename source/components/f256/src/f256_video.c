@@ -9,13 +9,13 @@
 // *******************************************************************************************
 // *******************************************************************************************
 //
-//      At the end of each line that is shown, it is queued with a copy of TinyVicky's registers. On the
-//      board core 1 draws it, while the CPU carries on. The PC draws it at once. Writes to colours and
+//      At the end of each line that is shown, it is queued with TinyVicky's registers, copied if they aren't
+//      as they were at the last. On the board core 1 draws it, while the CPU carries on. The PC draws it at once. Writes to colours and
 //      sprites are queued too, to be done between the same two lines. The machine's memory is shared, with the
 //      characters and fonts : a change to those while the drawing is behind may be seen a little early.
 //
 //      The display is 1280 x 720, and the picture is 960 x 720 in the middle, or 960 x 600 at 70Hz.
-//      f256_scaler.c makes that from strips of eight lines.
+//      f256_scaler.c makes that from strips of sixteen lines.
 //
 
 #include <string.h>
@@ -30,13 +30,11 @@
 #include "esp_heap_caps.h"
 #endif
 
-#define BYTES           (3)                                                         // A pixel
-
 typedef struct {
     uint32_t writesTo;                                                              // Do these before it
     int16_t line;                                                                   // -1 for none, only the writes
     int16_t lines;                                                                  // How many the picture has
-    TVDISPLAY d;
+    uint32_t display;                                                               // Which copy of the registers, ever
 } VIDEOJOB;
 
 static bool drawing = false,redraw = true;                                          // This frame is being drawn
@@ -51,23 +49,13 @@ static bool scaled = true;                                                      
 //
 // *******************************************************************************************
 
-static uint8_t *strip = NULL;
+static uint32_t *strip = NULL;
 static int linesWere = TV_SHOWN;
-
-/**
- * @brief      Put a line in the strip : four pixels are three words.
- */
-static void KEEPINRAM(_ToStrip)(uint32_t *to,const uint32_t *from) {
-    for (const uint32_t *end = from + TV_WIDTH;from != end;from += 4,to += 3) {
-        const uint32_t a = from[0],b = from[1],c = from[2],d = from[3];
-        to[0] = a | (b << 24);to[1] = (b >> 8) | (c << 16);to[2] = (c >> 16) | (d << 8);
-    }
-}
 
 /**
  * @brief      Draw a line.
  */
-static void KEEPINRAM(_Do)(const VIDEOJOB *j) {
+static void KEEPINRAM(_Do)(const VIDEOJOB *j,const TVDISPLAY *d) {
     const int y = j->line;
     if (y < 0) return;
     if (y == 0 && j->lines != linesWere) {                                          // The picture is another size : clear what is
@@ -78,7 +66,7 @@ static void KEEPINRAM(_Do)(const VIDEOJOB *j) {
     }
     const int inStrip = y & (F256_STRIP - 1);
     if (inStrip == 0 || strip == NULL) strip = F256ScalerStrip();
-    _ToStrip((uint32_t *)(strip + inStrip * TV_WIDTH * BYTES),TVDrawLine(&j->d,y));
+    TVDrawLine(d,y,strip + inStrip * TV_WIDTH);
     if (inStrip == F256_STRIP - 1) { F256ScalerSend(y - inStrip,j->lines);strip = NULL; }
 }
 
@@ -104,7 +92,7 @@ static VIDEOJOB only;
 
 static bool _QueueInitialise(void) { return F256ScalerInitialise(); }
 static VIDEOJOB *_NextJob(void) { return &only; }
-static void _Queue(void) { _Do(&only); }
+static void _Queue(void) { _Do(&only,&tinyVicky.display); }
 bool F256VideoReady(void) { return true; }
 uint8_t *F256FrameBuffer(void) { return DSPGetFrameBuffer(); }
 
@@ -114,13 +102,17 @@ void TVVideoWrite(uint32_t address,uint8_t data) { TVDrawWrite(address,data); }
 
 #else
 
-#define JOBS            (512)                                                       // More than a frame's (a power of 2)
+#define JOBS            (1024)                                                      // More than a frame's, and BEHIND (a power of 2)
+#define BEHIND          (240)                                                       // Lines that may be left when a frame starts
+#define DISPLAYS        (512)                                                       // Copies of the registers
 #define WRITES          (4096)
 #define WAKE_AT         (8)                                                         // Waking the task costs more than queueing.
 #define VIDEO_CORE      (1)
 #define VIDEO_PRIORITY  (3)                                                         // Below the sound's and USB's
 
 static VIDEOJOB *jobs;
+static TVDISPLAY *displays;
+static uint32_t copied = 0,copyUsed = 0;                                            // Ever : the last is copied - 1, and in use
 static uint32_t *writes;                                                            // Address and data
 static uint32_t written = 0,applied = 0,added = 0,taken = 0;                        // Ever
 static bool sleeping = false;
@@ -138,7 +130,8 @@ static void KEEPINRAM(_Task)(void *arg) {
         while (taken != GET(added)) {
             const VIDEOJOB *j = &jobs[taken % JOBS];
             while (applied != j->writesTo) { TVDrawWrite(writes[applied % WRITES] >> 8,writes[applied % WRITES]);SET(applied,applied + 1); }
-            _Do(j);
+            _Do(j,&displays[j->display % DISPLAYS]);
+            SET(copyUsed,j->display);
             SET(taken,taken + 1);
         }
         SET(sleeping,true);                                                         // None : sleep, unless one came just now
@@ -157,6 +150,11 @@ static void KEEPINRAM(_Wake)(void) { if (GET(sleeping)) xTaskNotifyGive(task); }
 static void KEEPINRAM(_Queue)(void) {
     VIDEOJOB *j = &jobs[added % JOBS];
     const bool now = j->line < 0 || j->line == j->lines - 1;
+    if (copied == 0 || (j->line >= 0 && memcmp(&displays[(copied - 1) % DISPLAYS],&tinyVicky.display,sizeof(TVDISPLAY)) != 0)) {
+        if (copied - GET(copyUsed) >= DISPLAYS) { _Wake();while (copied - GET(copyUsed) >= DISPLAYS) { } }
+        displays[copied++ % DISPLAYS] = tinyVicky.display;
+    }
+    j->display = copied - 1;
     j->writesTo = written;
     SET(added,added + 1);
     if (now || added - GET(taken) >= WAKE_AT) _Wake();
@@ -175,7 +173,11 @@ void KEEPINRAM(TVVideoWrite)(uint32_t address,uint8_t data) {
     written++;
 }
 
-bool KEEPINRAM(F256VideoReady)(void) { return GET(taken) == GET(added); }
+/**
+ * @return     true if there is room for a frame. The one before needn't be finished : if it had to be, one that was a
+ *             line late would lose the whole of the next.
+ */
+bool KEEPINRAM(F256VideoReady)(void) { return added - GET(taken) <= BEHIND; }
 
 /**
  * @brief      Wait until everything queued is drawn : the frame buffer is wanted.
@@ -196,7 +198,8 @@ uint8_t *F256FrameBuffer(void) { return frameBuffer; }
 static bool _QueueInitialise(void) {
     frameBuffer = DSPGetFrameBuffer();
     jobs = _Allocate(JOBS * sizeof(VIDEOJOB));writes = _Allocate(WRITES * sizeof(uint32_t));
-    if (!jobs || !writes) return false;
+    displays = _Allocate(DISPLAYS * sizeof(TVDISPLAY));
+    if (!jobs || !writes || !displays) return false;
     xTaskCreatePinnedToCore(_Task,"video",4096,NULL,VIDEO_PRIORITY,&task,VIDEO_CORE);
     while (started == 0) vTaskDelay(1);
     DSPSetWait(_WaitForAll);
@@ -239,7 +242,7 @@ void F256VideoStartFrame(bool draw) {
 void KEEPINRAM(F256VideoEndLine)(int line) {
     if (!drawing) return;
     VIDEOJOB *j = _NextJob();
-    j->line = line;j->lines = TVShownLines();j->d = tinyVicky.display;
+    j->line = line;j->lines = TVShownLines();
     _Queue();
 }
 

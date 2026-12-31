@@ -37,12 +37,13 @@ static uint8_t (*gammaTable)[256];                                              
 static uint8_t *sprites;                                                            // Their registers
 static uint8_t *pointer;                                                            // The mouse's, 16 x 16
 
-static uint32_t *line;                                                              // What is made
+static uint32_t *line;                                                              // What is being made
 static uint32_t *graphics;                                                          // 320, kept for the second line of two
 static uint8_t *spriteLayer;                                                        // At each of them, the front sprite's
 static uint32_t *spriteColour;
 static TVDISPLAY graphicsFor;                                                       // What 'graphics' was made with,
 static int graphicsLine = -1;                                                       // and for which line, of 240
+static int onlyGraphics = -1;                                                       // The last line made of nothing else
 
 static void *_Allocate(int size) {
     void *p = calloc(1,size);
@@ -53,9 +54,9 @@ static void *_Allocate(int size) {
 bool TVDrawInitialise(void) {
     colours = _Allocate(4 * 256 * 4);gammaTable = _Allocate(3 * 256);
     sprites = _Allocate(TV_SPRITES * 8);pointer = _Allocate(256);
-    line = _Allocate(TV_WIDTH * 4);graphics = _Allocate(GRAPHICS_WIDTH * 4);
+    graphics = _Allocate(GRAPHICS_WIDTH * 4);
     spriteLayer = _Allocate(GRAPHICS_WIDTH);spriteColour = _Allocate(GRAPHICS_WIDTH * 4);
-    return colours && gammaTable && sprites && pointer && line && graphics && spriteLayer && spriteColour;
+    return colours && gammaTable && sprites && pointer && graphics && spriteLayer && spriteColour;
 }
 
 /**
@@ -103,15 +104,34 @@ static int _Get16(const uint8_t *p) { return p[0] | (p[1] << 8); }
 // *******************************************************************************************
 
 /**
+ * @brief      Put some pixels in 'graphics', four at a time : colour 0 is clear.
+ *
+ * @param      to     Where they go
+ * @param[in]  from   Where they are in the memory
+ * @param[in]  count  How many, a multiple of 4
+ */
+static inline __attribute__((always_inline)) void _PutPixels(uint32_t *to,uint32_t from,int count,const uint32_t *lut) {
+    from &= ramMask;
+    if ((from & 3) != 0 || from + count > ramMask) {                                // Not at a word, or round the end
+        for (int i = 0;i < count;i++) { const int c = ram[(from + i) & ramMask];if (c != 0) to[i] = lut[c]; }
+        return;
+    }
+    const uint32_t *p = (const uint32_t *)(const void *)(ram + from);
+    for (const uint32_t *end = to + count;to != end;to += 4) {
+        const uint32_t four = *p++;
+        if (four == 0) continue;
+        if ((four & 0xFF) != 0) to[0] = lut[four & 0xFF];
+        if ((four & 0xFF00) != 0) to[1] = lut[(four >> 8) & 0xFF];
+        if ((four & 0xFF0000) != 0) to[2] = lut[(four >> 16) & 0xFF];
+        if ((four >> 24) != 0) to[3] = lut[four >> 24];
+    }
+}
+
+/**
  * @brief      One of the three bitmaps : 320 across, with nothing between its lines.
  */
 static void KEEPINRAM(_DrawBitmap)(const uint8_t *r,int y) {
-    const uint32_t *lut = colours[(r[0] >> 1) & 3];
-    uint32_t from = _Get24(r + 1) + y * GRAPHICS_WIDTH;
-    for (int x = 0;x < GRAPHICS_WIDTH;x++,from++) {
-        const int c = ram[from & ramMask];
-        if (c != 0) graphics[x] = lut[c];
-    }
+    _PutPixels(graphics,_Get24(r + 1) + y * GRAPHICS_WIDTH,GRAPHICS_WIDTH,colours[(r[0] >> 1) & 3]);
 }
 
 /**
@@ -137,6 +157,7 @@ static void KEEPINRAM(_DrawMap)(const uint8_t *r,const uint8_t (*sets)[4],int y)
         uint32_t from = _Get24(set);
         if (set[3] & 8) from += ((((tile >> 4) << shift) + inTile) << (shift + 4)) + ((tile & 15) << shift);
         else from += ((tile << shift) + inTile) << shift;                           // A picture 16 tiles across, or 1
+        if (px == 0 && x + size <= GRAPHICS_WIDTH) { _PutPixels(graphics + x,from,size,lut);x += size;continue; }
         for (;px < size && x < GRAPHICS_WIDTH;px++,x++) {
             const int c = ram[(from + px) & ramMask];
             if (c != 0) graphics[x] = lut[c];
@@ -206,25 +227,30 @@ static void KEEPINRAM(_DrawGraphics)(const TVDISPLAY *d,int y) {
  *
  * @param[in]  over  0 on its own, or 1 with a clear background, or 2 with only its colour 0 clear
  * @param[in]  left  Where it starts, after the border
+ *
+ * @return     true if there was any
  */
-static void KEEPINRAM(_DrawText)(const TVDISPLAY *d,int y,int left,int over) {
+static bool KEEPINRAM(_DrawText)(const TVDISPLAY *d,int y,int left,int over) {
     const int sx = (d->control[1] & TV_DOUBLE_X) ? 1 : 0,sy = (d->control[1] & TV_DOUBLE_Y) ? 1 : 0;
     const int across = 80 >> sx,row = (y >> sy) >> 3,inCell = (y >> sy) & 7;
     const uint8_t *text = tinyVicky.page[2] + row * across,*colour = tinyVicky.page[3] + row * across;
     const uint8_t *font = tinyVicky.page[1] + ((d->control[1] & TV_FONT_SET) ? 0x800 : 0) + inCell;
     const int cursor = (d->cursor && _Get16(d->control + 0x16) == row) ? _Get16(d->control + 0x14) : -1;
     const int width = 8 << sx;
+    bool any = false;
     for (int column = 0,x = left;column < across && x < TV_WIDTH;column++,x += width) {
         const int c = (column == cursor) ? d->control[0x12] : text[column];
         const int bits = font[c * 8],fore = colour[column] >> 4,back = colour[column] & 15;
         const uint32_t f = textColours[0][fore],b = textColours[1][back];
         const bool clear = over == 1 || (over == 2 && back == 0);
         if (clear && bits == 0) continue;
+        any = true;
         const int most = (TV_WIDTH - x < width) ? TV_WIDTH - x : width;
         for (int i = 0;i < most;i++) {
             if (bits & (0x80 >> (i >> sx))) line[x + i] = f; else if (!clear) line[x + i] = b;
         }
     }
+    return any;
 }
 
 /**
@@ -244,28 +270,33 @@ static void _DrawPointer(const uint8_t *r,int y) {
  *
  * @param      d     The registers
  * @param[in]  y     0 to 479, or 399
- *
- * @return     640 pixels, $RRGGBB
+ * @param      to    Where to put its 640 pixels, $RRGGBB. If y is odd, the line above it has to be just before that.
  */
-const uint32_t *KEEPINRAM(TVDrawLine)(const TVDISPLAY *d,int y) {
+void KEEPINRAM(TVDrawLine)(const TVDISPLAY *d,int y,uint32_t *to) {
     const int on = d->control[0],shown = (d->control[1] & TV_70HZ) ? TV_SHOWN_70 : TV_SHOWN;
     const bool border = (d->control[4] & 1) != 0;
     const int width = border ? d->control[8] & 31 : 0,height = border ? d->control[9] & 31 : 0;
-    if ((on & TV_BLANK) || y >= shown) { memset(line,0,TV_WIDTH * 4);return line; }
+    const int last = onlyGraphics;
+    line = to;onlyGraphics = -1;
+    if ((on & TV_BLANK) || y >= shown) { memset(line,0,TV_WIDTH * 4);return; }
     const uint32_t borderColour = _Get24(d->control + 5);
     if (border && (y < height || y >= shown - height)) {
         for (int x = 0;x < TV_WIDTH;x++) line[x] = borderColour;
     } else {
         const bool text = (on & TV_TEXT) != 0,under = (on & TV_GRAPHICS) && (!text || (on & TV_OVERLAY));
+        bool again = false;                                                         // The line before has these graphics
         if (under) {
             const int half = y >> 1;
+            again = last == y - 1;
             if (half != graphicsLine || memcmp(d,&graphicsFor,sizeof(TVDISPLAY)) != 0 || (y & 1) == 0) {
                 _DrawGraphics(d,half);
-                graphicsLine = half;graphicsFor = *d;
+                graphicsLine = half;graphicsFor = *d;again = false;
             }
-            for (int x = 0;x < GRAPHICS_WIDTH;x++) line[x * 2] = line[x * 2 + 1] = graphics[x];
+            if (again) memcpy(line,line - TV_WIDTH,TV_WIDTH * 4);
+            else for (int x = 0;x < GRAPHICS_WIDTH;x++) line[x * 2] = line[x * 2 + 1] = graphics[x];
         } else memset(line,0,TV_WIDTH * 4);
-        if (text) _DrawText(d,y - height,width,!under ? 0 : (d->control[1] & TV_FONT_OVERLAY) ? 2 : 1);
+        const bool any = text && _DrawText(d,y - height,width,!under ? 0 : (d->control[1] & TV_FONT_OVERLAY) ? 2 : 1);
+        if (under && !any && !border && !(d->mouse[0] & 1) && !(on & TV_GAMMA)) onlyGraphics = y;
         if (border) for (int x = 0;x < width;x++) line[x] = line[TV_WIDTH - 1 - x] = borderColour;
     }
     if (d->mouse[0] & 1) _DrawPointer(d->mouse,y);
@@ -275,5 +306,4 @@ const uint32_t *KEEPINRAM(TVDrawLine)(const TVDISPLAY *d,int y) {
             line[x] = (gammaTable[2][c >> 16] << 16) | (gammaTable[1][(c >> 8) & 255] << 8) | gammaTable[0][c & 255];
         }
     }
-    return line;
 }
