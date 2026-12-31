@@ -103,7 +103,7 @@ void F256UartWrite(int reg,uint8_t data);
 void F256UartFrame(void);
 void F256KeyboardReset(void);
 void F256KeyboardFrame(void);
-void F256KeyboardRead(uint8_t rows,uint8_t *columns,bool *extra);                    // rows and columns : 0 is on
+void F256KeyboardJoin(uint8_t *rows,uint8_t *columns,bool *extra);                   // Through the keys that are down. 0 is on
 
 //
 //      f256_sdcard.c, f256_folder.c

@@ -55,10 +55,11 @@ void F256SetPad(int pad,int buttons) { pads[pad & 3] = buttons; }
  *             second's port A, and columns on its port B, but for one on the first's port B.
  */
 void KEEPINRAM(F256KeyboardPort)(uint64_t now) {
-    uint8_t columns = 0xFF;
-    bool extra = true;
+    uint8_t rows = f256.via1.orA | ~f256.via1.ddrA,columns = f256.via1.orB | ~f256.via1.ddrB;
+    bool extra = ((f256.via0.orB | ~f256.via0.ddrB) & 0x80) != 0;
     if (f256.model == F256_K) {
-        F256KeyboardRead(f256.via1.orA | ~f256.via1.ddrA,&columns,&extra);
+        F256KeyboardJoin(&rows,&columns,&extra);
+        VIASetPortInputs(&f256.via1,VIA_PORT_A,rows,now);
         VIASetPortInputs(&f256.via1,VIA_PORT_B,columns,now);
     }
     VIASetPortInputs(&f256.via0,VIA_PORT_A,(uint8_t)~sticks[1],now);
@@ -78,7 +79,9 @@ static uint8_t KEEPINRAM(_ReadVIA)(VIA *v,int reg,uint64_t now) {
 
 static void KEEPINRAM(_WriteVIA)(VIA *v,int reg,uint8_t d,uint64_t now) {
     VIAWrite(v,reg,d,now);
-    if (v == &f256.via1 && (reg == VIA_ORA || reg == VIA_ORA_NH || reg == VIA_DDRA)) { F256KeyboardPort(now);return; }
+    const bool isPort = reg == VIA_ORB || reg == VIA_DDRB || reg == VIA_ORA || reg == VIA_ORA_NH || reg == VIA_DDRA;
+    if (isPort && f256.model == F256_K) F256KeyboardPort(now);
+    if (v == &f256.via1 && isPort) return;
     F256UpdateInterrupts(now);
     if ((v->ier & 0x7F) != 0) F256StopCPU();                                        // One may be due sooner than was thought.
 }

@@ -480,6 +480,19 @@ def mouse(m):
         lines = link.Lines()
         if "5,3,0" not in lines or "-1" not in lines: raise Failed("/".join(l for l in lines[13:] if l))
 
+@Test("The keyboard's matrix, read by a program from either side")
+def matrix(m):
+    with Link(m,"-test",m.Assemble("machine/matrix.asm")) as link:
+        #       The key, its row (from bit 7 of port A) and its column. The last is on the first 6522.
+        for code,row,column in (0x1A,6,1),(0x04,6,2),(0x16,6,5),(0x07,5,2),(0x2C,0,4),(0x52,7,7),(0x4F,6,8),(0x51,0,8):
+            link.Command("KEYS","0",format(code,"02X"));time.sleep(0.2)
+            rows = bytearray(b"\xFF" * 9);columns = bytearray(b"\xFF" * 16)
+            rows[column] = 0xFF ^ (0x80 >> row)
+            if column < 8: columns[row] = 0xFF ^ (1 << column)
+            else: columns[8 + row] = 0x7F
+            got = bytes.fromhex(link.Command("PEEK","0200","19").split()[-1])
+            if got != rows + columns: raise Failed("key {0:02X} is {1}, not {2}".format(code,got.hex(" "),(rows + columns).hex(" ")))
+
 @Test("The joysticks, from SuperBASIC")
 def joystick(m):
     with Link(m) as link:

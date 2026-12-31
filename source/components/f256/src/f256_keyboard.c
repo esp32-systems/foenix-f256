@@ -9,8 +9,8 @@
 // *******************************************************************************************
 // *******************************************************************************************
 //
-//      The program drives one of eight lines low (the second 6522's port A) and reads which keys on it are
-//      down. The layout is an American one, but \ | ` and ~ are the Foenix key and a number. A PC's keys for
+//      The kernel drives one of eight lines low (the second 6522's port A) and reads which keys on it are
+//      down, on port B. Match It and Which Rules the Night do it the other way round. The layout is an American one, but \ | ` and ~ are the Foenix key and a number. A PC's keys for
 //      those press both, and Esc is SHIFT and RUN/STOP. Then the first has to be seen before the second.
 //
 
@@ -105,17 +105,22 @@ void F256KeyChanged(uint8_t code,bool isDown) {
 }
 
 /**
- * @brief      What is read back.
+ * @brief      What is read back. The keys are only switches, so either side can be driven, and the other
+ *             read : the kernel drives the rows, and some games the columns.
  *
- * @param[in]  rows     Port A : the ones that are 0 are looked at.
- * @param      columns  Port B : 0 for each that is down
+ * @param      rows     Port A : what drives it, and what it is then. 0 is on
+ * @param      columns  Port B, the same
  * @param      extra    The other column, the same
  */
-void KEEPINRAM(F256KeyboardRead)(uint8_t rows,uint8_t *columns,bool *extra) {
-    uint8_t all = 0;
-    bool other = false;
-    for (int i = 0;i < 8;i++) if ((rows & (0x80 >> i)) == 0) { all |= matrix[i];other |= extras[i]; }
-    *columns = ~all;*extra = !other;
+void KEEPINRAM(F256KeyboardJoin)(uint8_t *rows,uint8_t *columns,bool *extra) {
+    uint8_t rowsOn = 0,columnsOn = 0;
+    bool extraOn = false;
+    for (int i = 0;i < 8;i++) {
+        const uint8_t row = 0x80 >> i;
+        if ((*rows & row) == 0) { columnsOn |= matrix[i];extraOn |= extras[i]; }
+        if ((matrix[i] & ~*columns) != 0 || (extras[i] && !*extra)) rowsOn |= row;
+    }
+    *rows &= ~rowsOn;*columns &= ~columnsOn;*extra = *extra && !extraOn;
 }
 
 /**

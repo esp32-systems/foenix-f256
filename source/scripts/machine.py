@@ -21,6 +21,7 @@ from control import *
 NAME = "the Foenix F256"
 GREETING = "F256CONTROL"
 ROMS = "foenix-f256"
+START_DIRECTORY = "/foenix-f256"
 HAS = "sound network profile regs load type joy mouse screen"
 FRAME_RATE = 25175000 / (800 * 525)   # 59.94 frames a second
 REGISTERS = ["A","X","Y","S","P","PC","MMU","IO"]
