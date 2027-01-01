@@ -30,7 +30,7 @@
 //          -type <text>        Type this once BASIC is ready. \n is RETURN
 //          -test <file>        Put a program (on the PC) in memory before anything runs, and start it
 //                              instead of the kernel : its first two bytes are the address. It ends with STP
-//          -start <hex>        Where to start it, if not at that address
+//          -testat <hex>       Where to start it, if not at that address
 //          -screenshot <file>  Save the display (a PPM file on the PC) when it closes
 //          -wav <file>         Record the sound (on the PC) instead of playing it : exact at any speed
 //          -dump <file>        Save memory when it closes : 64K as the CPU sees it, then all the RAM, then
@@ -141,7 +141,7 @@ static bool _Options(void) {
             if (error != 0) { LOG("Can't make %s (%d)",value,error);ok = false; } else ok = _InsertCard(value) && ok;
         }
         if (strcmp(option,"-test") == 0) testFile = value;
-        if (strcmp(option,"-start") == 0) testStart = strtol(value,NULL,16);
+        if (strcmp(option,"-testat") == 0) testStart = strtol(value,NULL,16);
         if (strcmp(option,"-load") == 0) programFile = value;
         if (strcmp(option,"-type") == 0) typeText = value;
         if (strcmp(option,"-dump") == 0) dumpFile = value;

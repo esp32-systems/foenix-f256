@@ -101,7 +101,7 @@ def Dormann(m,name,success,*options):                                           
     if not os.path.exists(path): return "skipped"
     with open(path,"rb") as f: image = bytearray(f.read())
     image[success] = 0xDB
-    out = m.Run("-start","400","-test",m.Put("test.prg",bytes(2) + image),*options,frames = 1200)
+    out = m.Run("-testat","400","-test",m.Put("test.prg",bytes(2) + image),*options,frames = 1200)
     if "Stopped at ${0:04X}".format(success + 1) not in out: raise Failed(out.strip().split("\n")[-2])
     return "all of it"
 
@@ -290,7 +290,7 @@ def pictures(m):
     count = 0
     for seed in range(24):
         scene = Scene(seed)
-        m.Run("-start","1000","-test",m.Put("test.prg",scene.Program(program)),frames = 30)
+        m.Run("-testat","1000","-test",m.Put("test.prg",scene.Program(program)),frames = 30)
         for y in range(0,480,6):
             for x in range(y % 14 // 2 * 2,640,14):
                 wanted,shown = scene.Pixel(x,y),m.Pixel(x,y)
@@ -311,7 +311,7 @@ def pictures70(m):
         scene = Scene(seed)
         scene.control[1] |= 1
         scene.lines = 400
-        m.Run("-start","1000","-test",m.Put("test.prg",scene.Program(program)),frames = 30)
+        m.Run("-testat","1000","-test",m.Put("test.prg",scene.Program(program)),frames = 30)
         for y in range(0,400,6):
             for x in range(y % 14 // 2 * 2,640,14):
                 wanted,shown = scene.Pixel(x,y),m.Pixel(x,y + 40)               # It is 600 lines in the middle of 720.

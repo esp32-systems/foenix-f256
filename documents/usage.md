@@ -26,6 +26,8 @@ build/f256 -load game.pgz                         start a program
 build/f256 -storage . -sd games -load games/rpg-demo.bas     with a directory as its SD card
 ```
 
+`build/f256 <file>` starts a file from anywhere on the PC, and `-start <file>` one that is on the storage.
+
 `-storage` is the directory that its files are in : the current one, if not given. The options are listed by `build/f256 --help`.
 
 ## Programs
