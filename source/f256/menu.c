@@ -95,7 +95,7 @@ static int newSize = 1;                                                         
  */
 static void _StartAtHome(void) {
     FSOBJECTINFO info;
-    if (strcmp(directory,"/") == 0 && FSStatus("/foenix-f256",&info) >= 0 && info.isDirectory) strcpy(directory,"/foenix-f256");
+    if (strcmp(directory,"/") == 0 && FSStatus("/software/foenix-f256",&info) >= 0 && info.isDirectory) strcpy(directory,"/software/foenix-f256");
 }
 
 static const int cardSizes[] = { 64,128,256,512,1024,2047 };                        // MB

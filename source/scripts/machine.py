@@ -21,7 +21,7 @@ from control import *
 NAME = "the Foenix F256"
 GREETING = "F256CONTROL"
 ROMS = "foenix-f256"
-START_DIRECTORY = "/foenix-f256"
+START_DIRECTORY = "/software/foenix-f256"
 HAS = "sound network profile regs load type joy mouse screen"
 FRAME_RATE = 25175000 / (800 * 525)   # 59.94 frames a second
 REGISTERS = ["A","X","Y","S","P","PC","MMU","IO"]
@@ -87,7 +87,7 @@ def Start(link,storage,words,args):
     link.Command("RESET","1")
     link.Command("LOAD",Name(name))
 
-@Command("image <local> [file]","copy a card image, but not its empty parts (default /foenix-f256/card.img)","files",words = (1,2))
+@Command("image <local> [file]","copy a card image, but not its empty parts (default /software/foenix-f256/card.img)","files",words = (1,2))
 def ImageCommand(link,storage,words,args):
     storage.WriteImage(words[1] if len(words) > 1 else START_DIRECTORY + "/card.img",words[0])
 
