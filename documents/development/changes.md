@@ -2,6 +2,12 @@
 
 What has changed, newest first.
 
+## 1.3, 1st January 2027
+
+- **On the SD card, everything but the ROMs is in `/software/foenix-f256`**, which was `/foenix-f256`. Move yours, or it won't find them. That is the games, the disks, and the settings. The ROMs stay in `/systems/roms/foenix-f256`.
+- **On the PC, a file is started by its name by itself**, as the last thing on the line. `-start` is for one on the storage. `usage.md` has them.
+- The parts that the emulators have in common are in one place, https://github.com/esp32-systems/components, as `source/shared`. Nothing is different to use. A `git clone` needs `--recurse-submodules`, or the first `make` fetches it.
+
 ## 1.2, 1st January 2027
 
 - **The F256K2 and F256Jr2**, as two more models : 2MB, a CPU at 12.6MHz, the K2's own keyboard, a second SD card inside, and their banners. `-model k2`, `-core`, `-sd2`, and in the menu. **They need two more files of the firmware** : `getroms.py` gets them, and `roms.md` has their names.
