@@ -2,6 +2,12 @@
 
 What has changed, newest first.
 
+## 1.4, 1st January 2027
+
+- **Ctrl-F11 opens the menu**, and closes it. It was Print Screen, which Windows and Linux use for a picture of the screen. Print Screen is now an ordinary key.
+- **The Windows and Linux downloads have `control.py`**, which works the emulator from a script or the command line. It needs Python 3. `control.md` has its commands.
+- `install.md` explains the launcher, which keeps several emulators on the board.
+
 ## 1.3, 1st January 2027
 
 - **On the SD card, everything but the ROMs is in `/software/foenix-f256`**, which was `/foenix-f256`. Move yours, or it won't find them. That is the games, the disks, and the settings. The ROMs stay in `/systems/roms/foenix-f256`.

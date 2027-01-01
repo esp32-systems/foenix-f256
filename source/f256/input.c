@@ -24,7 +24,7 @@
 static volatile bool resetWanted = false,turboWanted = false;
 
 /**
- * @brief      A key has gone down or up (this is called from the keyboard's task). Print Screen is
+ * @brief      A key has gone down or up (this is called from the keyboard's task). Ctrl-F11 is
  *             the menu. Ctrl-Escape resets, and Ctrl-F12 is turbo.
  */
 static void _KeyChanged(uint8_t usbCode,uint8_t modifiers,bool isDown) {

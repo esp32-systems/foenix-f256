@@ -2,7 +2,7 @@
 
 What it lacks is in `limits.md`. How to use these is in `usage.md`.
 
-- **A menu** (Print Screen), with the settings kept in `f256.cfg`.
+- **A menu** (Ctrl-F11), with the settings kept in `f256.cfg`.
 - **It is an F256K or an F256Jr**, with a 65C02 or a 65C816, chosen in the menu.
 - **The SD card can be a directory** of the PC's. Empty card images can be made from the menu.
 - **Programs are started without a card**, from the PC : `.pgz`, `.pgx`, `.kup`, and SuperBASIC as text, with or without line numbers.
