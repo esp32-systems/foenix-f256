@@ -32,9 +32,9 @@ Parts that others wrote :
 | | |
 | --- | --- |
 | `components/tinyvicky/src/tinyvicky_font.c` | The F256's characters, from SuperBASIC at `1e4bf5c`, `source/common/generated/font.bin` : MIT |
-| `components/display/src/lt8912b.c`, `esp_lcd_lt8912b.h` | Espressif's HDMI bridge driver, Apache 2.0 (`LICENSE.lt8912b`) |
-| `components/common/src/font.c` | The debugger's and menu's font, from the Neo6502 firmware, MIT |
-| `components/storage/src/usbkey.c` | By Veselin Sladkov and the owner. It has no licence notice |
+| `source/shared/systems/display/src/lt8912b.c`, `esp_lcd_lt8912b.h` | Espressif's HDMI bridge driver, Apache 2.0 (`LICENSE.lt8912b`) |
+| `source/shared/systems/common/src/font.c` | The debugger's and menu's font, from the Neo6502 firmware, MIT |
+| `source/shared/systems/storage/src/usbkey.c` | By Veselin Sladkov and the owner. It has no licence notice |
 | TinyUSB, ESP-IDF, esp_codec_dev | Downloaded when building |
 
 The tests of the CPUs are downloaded, and not kept : `tests.md`. The firmware isn't here : `../roms.md`.
