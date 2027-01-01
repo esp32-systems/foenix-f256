@@ -111,12 +111,10 @@ static void _Close(void);
 //
 // *******************************************************************************************
 
-static void _Say(const char *format,...) {
-    va_list args;
-    va_start(args,format);
-    vsnprintf(message,sizeof(message),format,args);
-    va_end(args);
-}
+#define MEN_OWN_Print
+#define MEN_OWN_MENUpdate
+static void _ChooseEntry(void);
+#include "menu_shared.h"
 
 static void _HardReset(void) { _Close();F256Reset(true); }
 static void _SoftReset(void) { _Close();F256Reset(false); }
@@ -128,9 +126,6 @@ static void _Speed(char *buffer,int size) {
 }
 
 static void _ChangeSpeed(int direction) { F256SetSpeed(F256GetSpeed() == 1 ? 0 : 1); }
-
-static void _Volume(char *buffer,int size) { snprintf(buffer,size,"%d%%",SETGetVolume()); }
-static void _ChangeVolume(int direction) { SETSetVolume((SETGetVolume() / 10 * 10 + direction * 10 + 110) % 110); }
 
 static void _Model(char *buffer,int size) { snprintf(buffer,size,"%s",F256GetModelName(F256GetModel())); }
 
@@ -189,14 +184,6 @@ static void _ChangePicture(int direction) { F256SetScaled(!F256IsScaled());drawB
 
 static void _Pads(char *buffer,int size) { snprintf(buffer,size,"Pad %d",INPGetFirstPad() + 1); }
 static void _ChangePads(int direction) { INPSetFirstPad((INPGetFirstPad() + direction + F256_PADS) % F256_PADS); }
-
-//
-//      The SD card is an image, or (on the PC) a directory.
-//
-static const char *_Last(const char *name) {                                        // Without its directory
-    const char *slash = strrchr(name,'/');
-    return (slash == NULL || slash[1] == '\0') ? name : slash + 1;
-}
 
 static void _Card(char *buffer,int size) { snprintf(buffer,size,"%s",F256GetCard()[0] == '\0' ? "None" : _Last(F256GetCard())); }
 static void _SecondCard(char *buffer,int size) { snprintf(buffer,size,"%s",F256GetSecondCard()[0] == '\0' ? "None" : _Last(F256GetSecondCard())); }
@@ -265,38 +252,12 @@ static const ITEM items[] = {
 //
 // *******************************************************************************************
 
-//
-//      It lists the directories, and the files of the right types ; for a card or cartridge "(none)" as
-//      well, and for a card on the PC "(this directory)". They all reset the F256, to start with it.
-//
-static int _Compare(const void *a,const void *b) {
-    const ENTRY *ea = a,*eb = b;
-    if (ea->isDirectory != eb->isDirectory) return ea->isDirectory ? -1 : 1;
-    if (ea->isOther != eb->isOther) return ea->isOther ? 1 : -1;
-    return strcasecmp(ea->name,eb->name);
-}
-
 static bool _IsWanted(const char *name) {
     static const char *types[][5] = { { ".pgz",".pgx",".kup",".bas",NULL },{ ".img",".mmc",NULL },{ ".rom",".bin",".crt",NULL },{ ".img",".mmc",NULL } };
     const char *type = strrchr(name,'.');
     if (type == NULL) return false;
     for (const char **t = types[browsingFor];*t != NULL;t++) if (strcasecmp(type,*t) == 0) return true;
     return false;
-}
-
-static void _AddEntry(const char *name,bool isDirectory) {
-    strcpy(entries[entryCount].name,name);
-    entries[entryCount].isOther = false;entries[entryCount++].isDirectory = isDirectory;
-}
-
-/**
- * @brief      Add what is in the directory. All of it is shown, so that one with nothing for this in it doesn't look
- *             empty. What can't be used is grey, after the rest, and doesn't take the last quarter of the room.
- */
-static void _AddFound(const char *name,bool isDirectory,bool isWanted) {
-    if (!isDirectory && !isWanted && entryCount >= MAX_ENTRIES * 3 / 4) return;
-    _AddEntry(name,isDirectory);
-    entries[entryCount - 1].isOther = !isDirectory && !isWanted;
 }
 
 static void _ReadDirectory(void) {
@@ -399,30 +360,6 @@ static void _Print(int row,int column,const char *s) {
 }
 
 /**
- * @brief      Draw a character on the frame buffer.
- */
-static void _DrawCharacter(uint8_t *fb,int column,int row,uint8_t c,uint32_t ink,uint32_t paper) {
-    uint8_t *start = fb + (BOX_Y + (row + 1) * CELL_HEIGHT) * DSP_STRIDE + (BOX_X + (column + 1) * CELL_WIDTH) * DSP_BYTES_PER_PIXEL;
-    const uint8_t *glyph = commonFont + ((c < 0x20 || c > 0x7E ? '?' : c) - 0x20) * 5;
-    for (int line = 0;line < CELL_HEIGHT;line++) {
-        uint8_t *p = start + line * DSP_STRIDE;
-        for (int i = 0;i < CELL_WIDTH;i++) {
-            const bool on = i / SCALE < 5 && (glyph[i / SCALE] & (1 << (line / SCALE)));
-            const uint32_t colour = on ? ink : paper;
-            *p++ = colour;*p++ = colour >> 8;*p++ = colour >> 16;
-        }
-    }
-}
-
-/**
- * @brief      Is a row of the list a file that can't be used ?
- */
-static bool _IsOther(int row) {
-    const int i = top + row - FIRST_ROW;
-    return browsing && row >= FIRST_ROW && row < FIRST_ROW + LIST_ROWS && i < entryCount && entries[i].isOther;
-}
-
-/**
  * @brief      Work out what is shown, and draw it.
  */
 static void _Draw(void) {
@@ -499,49 +436,8 @@ static void _Close(void) {
     F256DrawNextFrame();                                                             // (All of it)
 }
 
-/**
- * @brief      A key, when the list of files is shown.
- */
-static void _BrowseKey(uint8_t code) {
-    switch (code) {
-        case KEY_UP:        entry--;break;
-        case KEY_DOWN:      entry++;break;
-        case KEY_PAGEUP:    entry -= LIST_ROWS;break;
-        case KEY_PAGEDOWN:  entry += LIST_ROWS;break;
-        case KEY_ENTER: case KEY_KPENTER: _ChooseEntry();break;
-        case KEY_ESC:       browsing = false;break;
-        default:
-            if (code >= KEY_A && code <= KEY_Z) for (int i = 1;i <= entryCount;i++) { // The first name with that letter, or the next
-                const int e = (entry + i) % entryCount;
-                if ((entries[e].name[0] | 0x20) == code - KEY_A + 'a') { entry = e;break; }
-            }
-    }
-    if (entry >= entryCount) entry = entryCount - 1;
-    if (entry < 0) entry = 0;
-}
-
-/**
- * @brief      A key, when the menu is.
- */
-static void _MenuKey(uint8_t code) {
-    const ITEM *item = &items[selected];
-    int direction = (code == KEY_LEFT) ? -1 : 1;
-    switch (code) {
-        case KEY_UP: case KEY_DOWN:                                                 // Past any gap, and round
-            direction = (code == KEY_UP) ? ITEMS - 1 : 1;
-            do { selected = (selected + direction) % ITEMS; } while (items[selected].name == NULL);
-            break;
-        case KEY_ENTER: case KEY_KPENTER:
-            if (item->choose != NULL) { item->choose();break; }
-            // Fall through : the same as right
-            __attribute__((fallthrough));
-        case KEY_LEFT: case KEY_RIGHT:
-            if (item->change != NULL) { item->change(direction);settingsChanged = true; }
-            break;
-        case KEY_ESC:
-            _Close();break;
-    }
-}
+static void _Close(void);
+#include "menu_keys_shared.h"
 
 /**
  * @brief      Use any keys pressed, and draw it if it has changed. Call it all the time.
@@ -562,16 +458,3 @@ bool MENUpdate(void) {
     return open;
 }
 
-/**
- * @brief      A key has been pressed (in the keyboard's handler).
- *
- * @param[in]  code  Its USB code
- *
- * @return     true if it is for the menu, and the F256 shouldn't have it.
- */
-bool MENKey(uint8_t code) {
-    if (!open && code != KEY_SYSRQ) return false;
-    keyQueue[keysIn % KEYS] = code;
-    __atomic_store_n(&keysIn,keysIn + 1,__ATOMIC_RELEASE);
-    return true;
-}
