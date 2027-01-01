@@ -1,8 +1,8 @@
 # Foenix F256 emulator
 
-An emulator of the [Foenix F256K and F256Jr](https://c256foenix.com/), by Stefany Allaire, for a PC, and for the Olimex ESP32-P4-PC (HDMI, USB keyboard, SD card). Both are the same code. It is in C, with Python scripts. It runs at full speed on the board.
+An emulator of the [Foenix F256K, F256Jr, F256K2 and F256Jr2](https://c256foenix.com/), by Stefany Allaire, for a PC, and for the Olimex ESP32-P4-PC (HDMI, USB keyboard, SD card). Both are the same code. It is in C, with Python scripts. It runs at full speed on the board.
 
-It has a 65C02 or 65C816 at 6.29MHz, 512K of RAM and 512K of flash behind the MMU, TinyVicky (text, bitmaps, tile maps, sprites, 24 bit colours, line interrupts), DMA, two SIDs, two PSGs and an OPL3, joysticks, a mouse, SD cards and cartridges.
+It has a 65C02 or 65C816 at 6.29MHz, or 12.59MHz in the K2 and Jr2, 512K of RAM (2MB in those two) and 512K of flash behind the MMU, TinyVicky (text, bitmaps, tile maps, sprites, 24 bit colours, line interrupts), DMA, two SIDs, two PSGs and an OPL3, joysticks, a mouse, SD cards and cartridges.
 
 | Start with | |
 | --- | --- |

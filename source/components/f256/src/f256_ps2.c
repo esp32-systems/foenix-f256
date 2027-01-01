@@ -114,7 +114,7 @@ bool F256PS2Started(void) { return started; }
  */
 static void _Command(int port,uint8_t data) {
     PS2PORT *p = &ports[port];
-    if (port == 0 && f256.model == F256_K) return;                                  // The F256K hasn't one, so nothing answers.
+    if (port == 0 && (f256.model == F256_K || f256.model == F256_K2)) return;                               // The F256K hasn't one, so nothing answers.
     _Send(port,ACKNOWLEDGE);
     if (p->command != 0) {
         if (p->command == 0xF3 && port == 1) {                                      // Its rate

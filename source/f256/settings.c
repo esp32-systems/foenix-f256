@@ -43,6 +43,8 @@ static int _GetC816(void) { return F256GetC816(); }
 static void _SetC816(int n) { F256SetC816(n != 0); }
 static int _GetModel(void) { return F256GetModel(); }
 static void _SetModel(int n) { F256SetModel(n); }
+static int _GetCore(void) { return F256GetCore(); }
+static void _SetCore(int n) { F256SetCore(n); }
 static int _GetRAM(void) { return F256GetExpansion() == F256_EXTRA_RAM; }
 static void _SetRAM(int n) { if (n) F256SetExpansion(F256_EXTRA_RAM); }
 static int _GetSIDs(void) { return F256IsSID8580(); }
@@ -62,7 +64,8 @@ static const struct {
 } settings[] = {
     { "flatout",0,1,_GetSpeed,_SetSpeed },
     { "c816",0,1,_GetC816,_SetC816 },                                               // A 65C816, not a 65C02
-    { "model",0,1,_GetModel,_SetModel },                                            // 1 is an F256Jr
+    { "model",0,F256_MODELS - 1,_GetModel,_SetModel },                              // F256K, F256Jr, F256K2, F256Jr2
+    { "core",0,F256_CORE_2X,_GetCore,_SetCore },                                    // 1 and 2 are 1x and 2x
     { "expansion",0,1,_GetRAM,_SetRAM },                                            // 256K of RAM in it
     { "sid8580",0,1,_GetSIDs,_SetSIDs },
     { "switches",0,255,_GetSwitches,_SetSwitches },                                 // Those that are on
@@ -91,6 +94,7 @@ void SETLoad(void) {
         *value++ = '\0';
         const int number = atoi(value);
         if (strcmp(line,"card") == 0) snprintf(card,sizeof(card),"%s",value);
+        if (strcmp(line,"card2") == 0 && value[0] != '\0' && !F256InsertSecondCard(value)) LOG("There is no card %s",value);
         if (strcmp(line,"cartridge") == 0 && value[0] != '\0' && !F256InsertCartridge(value)) LOG("There is no cartridge %s",value);
         for (int i = 0;i < SETTINGS;i++)
             if (strcmp(line,settings[i].name) == 0 && number >= settings[i].low && number <= settings[i].high) settings[i].set(number);
@@ -107,7 +111,7 @@ bool SETSave(void) {
     char data[FILE_SIZE];
     int size = 0;
     for (int i = 0;i < SETTINGS;i++) size += snprintf(data + size,sizeof(data) - size,"%s %d\n",settings[i].name,settings[i].get());
-    size += snprintf(data + size,sizeof(data) - size,"card %s\ncartridge %s\n",F256GetCard(),F256GetCartridge());
+    size += snprintf(data + size,sizeof(data) - size,"card %s\ncard2 %s\ncartridge %s\n",F256GetCard(),F256GetSecondCard(),F256GetCartridge());
     if (size >= (int)sizeof(data)) return false;
     int32_t h = STGIsAvailable() ? FSOpenMode(FILE_NAME,FSMODE_WRITE | FSMODE_CREATE) : -1;
     if (h < 0) return false;

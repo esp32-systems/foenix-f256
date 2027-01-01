@@ -2,7 +2,9 @@
 
 ## Not done
 
-- **The F256K2 and F256Jr2**, and the other "second generation" machines. They are different : a flat memory map, 2MB, another firmware.
+- **The F256K2's and Jr2's other cores** : the flat memory map, the 6809 and the 68000. Theirs here is the MMU core, which SuperBASIC is for.
+- **The K2's LCD, its DDR3 memory, MP3 player (VS1053b) and MIDI chip (SAM2695)**. What is sent to the LCD isn't shown, and nothing says where the others are. Its second flash is empty.
+- **The Jr2's SysRq key**, which starts the kernel's monitor.
 - **The IEC bus** (Commodore's disk drives). Its registers can be read and written, with nothing on the bus. `drive 1` and above find no drive.
 - **Writing the flash.** The flash can only be read, so programs that install others in it don't work. `-flash <block> <file>` puts something there when it starts.
 - **The network**, by a module in the F256's serial port. The serial port itself is there, and can be a real one of the PC's (`-uart`).
@@ -55,5 +57,12 @@ The F256 sees a FAT32 card made from the files, when it is put in. Files changed
 | `balls.pgz` | | 2.2 times |
 | Match It | | 2.3 times |
 | Which Rules the Night | 65% | 1.55 times |
+
+| The F256K2, with its CPU at 12.6MHz (1st January 2027) | Flat out | Drawn, of 60 |
+| --- | --- | --- |
+| SuperBASIC, 65C02 | 1.24 times real speed, and 1.6 when a program runs | 60 |
+| Match It | 1.45 times | 44 |
+| Which Rules the Night | 1.55 times | 47 |
+| SuperBASIC, **65C816** | **0.85 times : it can't keep up** | 28 |
 
 The second core has the picture, the sound and the USB, and about half of it is free in SuperBASIC. 130K or so of the internal memory is free.

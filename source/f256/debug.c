@@ -18,7 +18,7 @@
 #ifdef CPU_DEBUGGER
 #include "c02_debugger.h"
 
-#define MEMORY_PAGES    (F256_MEMORY_SIZE >> 16)
+#define MEMORY_PAGES    ((int)(F256PhysicalSize() >> 16))
 
 static uint8_t _ReadPage(int page,uint16_t offset) {
     if (page < MEMORY_PAGES) return F256ReadPhysical((page << 16) | offset);

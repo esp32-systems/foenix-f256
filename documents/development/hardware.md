@@ -62,3 +62,23 @@ SPI at `$DD00` (control : bit 0 selects, bit 7 is busy) and `$DD01` (data). M. `
 ## Program files
 
 `.pgz`, `.pgx` and `.kup` are described in D (`programming-file-formats.md`).
+
+## The F256K2 and F256Jr2
+
+From the MicroKernel's source (K), at `cd6317b`. The manual doesn't have them, and the wiki couldn't be read. Their FPGA can have one of several "cores". **This is the MMU core**, which the firmware is for. The others (a flat map for the 65C816, a 6809, a 68000) are other machines.
+
+| | | From |
+| --- | --- | --- |
+| `$D6A7` | `$11` is a K2, `$22` a Jr2. **Bit 7 is set if the CPU has twice the clock**, 12.5875MHz | K (`jr.asm`, `cpu.asm`) |
+| `$0002`, `$0003` | While a LUT is being edited, two bits for each of its slots : bits 0 and 1 of `$0002` are slot 0's, and of `$0003` slot 4's. They are which 512K of the RAM a block of 0 to `$3F` is in. Blocks of `$40` up aren't changed | K (`jr.asm`, and `tests/kernel_test_support.py`) |
+| | A reset button's press leaves them as they are | **Guess**, as the LUTs |
+| | DMA, and pictures, can be anywhere in the 2MB | **Guess** |
+| `$DD20`, `$DD21` | The second SD card, like `$DD00`. Nothing says whether a card is in it, and it has no interrupt | K (`fat32.asm`) |
+| `$DD40` to `$DD44` | The LCD in the K2's case, an ST7789. Bytes of commands, data and dots, and a reset and backlight | K (`k2_lcd.asm`) |
+| `$DD60` to `$DD68` | A second flash, by SPI, with a 2K queue. It has the machine's name, its banner and the LCD's picture | K (`spi_flash.asm`, `k2jr2_spi_flash.asm`) |
+| `$DDC0` to `$DDC3` | The K2's optical keyboard : a queue of 16 bytes for each time that it was read | K (`kbd_f256k2.asm`) |
+| | That is when a key changes | **Guess** |
+| `$DDC1` bit 7 | Set if it has a mechanical keyboard, on a 6522 as the F256K's. Here it is always 0 | K (`keyboard.asm`) |
+| `$D6B6` bit 7 | The Jr2's SysRq key has asked for an NMI. Not done | K (`jr.asm`) |
+
+The 6522s have the CPU's clock, so they count twice as fast in a 2x core (**guess**). Timer 0 counts the picture's dots, whatever the CPU has.

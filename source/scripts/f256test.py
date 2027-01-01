@@ -61,6 +61,7 @@ class Machine:
                              "-dump",dump,"-screenshot",picture,*options ],capture_output = True,text = True,timeout = 300)
         if r.returncode != 0: raise Failed("it ended with {0} : {1}".format(r.returncode,(r.stdout + r.stderr)[-500:]))
         with open(dump,"rb") as f: self.memory = f.read()
+        if len(self.memory) > 0x94000: self.memory = self.memory[:TEXT] + self.memory[-0x4000:] # (A K2 or Jr2 has 2MB.)
         with open(picture,"rb") as f: self.picture = f.read()[-1280 * 720 * 3:]
         return r.stdout + r.stderr
 
@@ -127,6 +128,19 @@ def memory816(m): return m.Checks(m.Run("-c816","-test",m.Assemble("machine/memo
 
 @Test("256K of RAM in the expansion socket")
 def expansion(m): return m.Checks(m.Run("-expansion","-test",m.Assemble("machine/expansion.asm")))
+
+def Second(m,model,number,dots,*options):
+    return m.Checks(m.Run("-model",model,*options,"-test",
+                          m.Assemble("machine/second.asm",options = ("--cbm-prg","-D","ID=" + str(number),"-D","DOTS=" + str(dots)))))
+
+@Test("The K2's 2MB, second flash, and clock")
+def second(m): return Second(m,"k2",0x91,2)
+
+@Test("The same in a Jr2, with a 65C816")
+def secondjr(m): return Second(m,"jr2",0xA2,2,"-c816")
+
+@Test("The same in a K2 whose CPU has the usual clock")
+def secondslow(m): return Second(m,"k2",0x11,4,"-core","1")
 
 @Test("Arithmetic, DMA, timers, interrupts, the clock, random numbers")
 def system(m): return m.Checks(m.Run("-test",m.Assemble("machine/system.asm")))
@@ -363,6 +377,12 @@ def opl3(m): return Pitches(Record(m,OPLWrites()),440,440)
 @Test("An F256Jr has no OPL3")
 def opl3jr(m): return Pitches(Record(m,OPLWrites(),"-model","jr"),0,0)
 
+@Test("A K2's OPL3, whose pitch isn't from the CPU's clock")
+def opl3k2(m): return Pitches(Record(m,OPLWrites(),"-model","k2"),440,440)
+
+@Test("Nor is its SIDs'")
+def sidk2(m): return Pitches(Record(m,[ (0,0xD6A1,[ 8 ]) ] + SIDWrites(0xD400,7218) + SIDWrites(0xD500,14436),"-model","k2"),440,880)
+
 # *******************************************************************************************
 #
 #                                       With the firmware
@@ -384,6 +404,12 @@ def keys(m): Typed(m)
 
 @Test("The same on an F256Jr, with its PS/2 keyboard")
 def keysjr(m): Typed(m,"-model","jr")
+
+@Test("The same on a K2, whose keyboard is read for it")
+def keysk2(m): Typed(m,"-model","k2")
+
+@Test("The same on a Jr2")
+def keysjr2(m): Typed(m,"-model","jr2")
 
 @Test("The kernel and SuperBASIC, with a 65C816")
 def basic816(m): Typed(m,"-c816")

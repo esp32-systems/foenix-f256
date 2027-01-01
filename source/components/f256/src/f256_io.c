@@ -16,13 +16,12 @@
 #include <string.h>
 #include "f256_local.h"
 
-#define MODEL_K         (0x12)                                                      // What $D6A7 is
-#define MODEL_JR        (0x02)
+#define IS_2X           (0x80)                                                      // In $D6A7
 #define JOYSTICK_PINS   (0x7F)                                                      // The other is a column of the keyboard.
 
 #define RESET_BIT       (0x80)                                                      // In $D6A0
 #define CARD_NOT_THERE  (0x20)
-#define DOTS            (4)                                                         // A cycle
+#define DOTS            (4)                                                         // A cycle, at the usual speed
 
 #define PAD_TRIGGER     (0x80)
 #define PAD_DONE        (0x40)
@@ -30,6 +29,7 @@
 
 static uint8_t sums[16];                                                            // What the arithmetic is given
 static uint8_t systemRegisters[16];                                                 // $D6A0
+static const uint8_t machineID[F256_MODELS] = { 0x12,0x02,0x11,0x22 };              // $D6A7
 static uint8_t codec[3];
 static uint8_t serialOut = 0;                                                       // The IEC bus
 static uint8_t padControl = 0,padData[8];
@@ -135,7 +135,7 @@ static uint8_t _ReadSystem(int reg,uint64_t now,bool peek) {
                     return randomNumber;
         case 5:     return randomNumber >> 8;
         case 6:     return 0x80;                                                    // It is ready.
-        case 7:     return (f256.model == F256_K) ? MODEL_K : MODEL_JR;
+        case 7:     return machineID[f256.model] | (f256.fast ? IS_2X : 0);
         case 8:     return 'B';
     }
     return (reg >= 9) ? version[reg - 9] : systemRegisters[reg];
@@ -193,7 +193,7 @@ static uint8_t _ReadSerial(int reg) {
 /**
  * @brief      Where the beam is on its line, in dots.
  */
-static int _Column(uint64_t now) { return (int)((now - f256.lineStart) * DOTS) % 800; }
+static int _Column(uint64_t now) { return (int)(((now - f256.lineStart) * DOTS) >> f256.fast) % 800; }
 
 /**
  * @brief      Those that aren't used by many programs, or often.
@@ -223,7 +223,8 @@ uint8_t KEEPINRAM(F256ReadIO)(uint16_t a,uint64_t now) {
     switch (a >> 8) {
         case 0xDC:  return _ReadVIA(&f256.via0,a & 15,now);
         case 0xDB:  return (f256.model == F256_K) ? _ReadVIA(&f256.via1,a & 15,now) : 0;
-        case 0xDD:  return F256CardRead(a & 0xFF);
+        case 0xDD:  if (!f256.second || (a & 0xF0) == 0) return F256CardRead(0,a & 0xFF);
+                    return ((a & 0xF0) == 0x20) ? F256CardRead(1,a & 15) : F256SecondRead(a & 0xFF,false);
         case 0xDE:  return _ReadSum(a & 0xFF);
         case 0xDF:  return F256DMARead(a & 0xFF);
     }
@@ -240,7 +241,7 @@ uint8_t F256PeekIO(uint16_t a) {
             VIA copy = ((a >> 8) == 0xDC) ? f256.via0 : f256.via1;
             return VIARead(&copy,a & 15,f256.clock);
         }
-        case 0xDD:  return 0;
+        case 0xDD:  return (f256.second && (a & 0xFF) >= 0x40) ? F256SecondRead(a & 0xFF,true) : 0;
         case 0xDE:  return _ReadSum(a & 0xFF);
         case 0xDF:  return F256DMARead(a & 0xFF);
     }
@@ -257,7 +258,9 @@ void KEEPINRAM(F256WriteIO)(uint16_t a,uint8_t d,uint64_t now) {
         case 0xDC:  _WriteVIA(&f256.via0,a & 15,d,now);return;
         case 0xDB:  if (f256.model == F256_K) _WriteVIA(&f256.via1,a & 15,d,now);
                     return;
-        case 0xDD:  F256CardWrite(a & 0xFF,d);return;
+        case 0xDD:  if (!f256.second || (a & 0xF0) == 0) F256CardWrite(0,a & 0xFF,d);
+                    else if ((a & 0xF0) == 0x20) F256CardWrite(1,a & 15,d); else F256SecondWrite(a & 0xFF,d);
+                    return;
         case 0xDE:  if ((a & 0xFF) < 16) sums[a & 15] = d;
                     return;
         case 0xDF:  if ((a & 0xFF) < 32) F256DMAWrite(a & 0xFF,d);
@@ -287,6 +290,6 @@ void F256IOReset(void) {
     memset(systemRegisters,0,sizeof(systemRegisters));memset(sums,0,sizeof(sums));
     padControl = serialOut = 0;memset(padData,0xFF,sizeof(padData));
     TVReset();F256SoundReset();F256TimerReset(f256.clock);F256DMAReset();F256ClockReset(f256.clock);
-    F256PS2Reset();F256UartReset();F256KeyboardReset();
+    F256PS2Reset();F256UartReset();F256SecondReset();F256KeyboardReset();
     F256KeyboardPort(f256.clock);
 }

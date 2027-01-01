@@ -9,9 +9,13 @@
 // *******************************************************************************************
 // *******************************************************************************************
 //
-//      The MMU makes the CPU's eight 8K slots from any of the machine's 160 blocks. Each slot has a pointer
+//      The MMU makes the CPU's eight 8K slots from any of the machine's 160 blocks : 64 of RAM, 64 of flash, and
+//      32 of expansion. Each slot has a pointer
 //      to where its $0000 would be, so the whole address is added to it. The four sets of eight are the LUTs,
 //      and $0000 says which is used.
+//
+//      The K2 and Jr2 have four times the RAM. Two bits for each slot say which quarter of it a RAM block is in.
+//      They are at $0002 (slots 0 to 3, slot 0 lowest) and $0003, for each LUT, and are there when its blocks are.
 //
 //      Three things aren't in the pointers : the MMU's own registers, which are over the first 16 bytes
 //      whatever is there, writes to flash and to the I/O pages, and page 0 of the I/O altogether.
@@ -24,7 +28,10 @@
 #include "esp_heap_caps.h"
 #endif
 
-#define BLOCKS          (F256_MEMORY_SIZE / F256_BLOCK)
+#define BLOCKS          (160)
+#define RAM_BLOCKS      (64)                                                        // Without the extensions
+#define EXPANSION_BLOCK (128)
+#define OTHERS          (4)                                                         // Blocks that depend on the model
 #define IO_SLOT         (6)
 #define EDITING         (0x80)                                                      // In $0000
 #define IO_OFF          (0x04)                                                      // In $0001
@@ -34,6 +41,8 @@ static uint8_t *physical;                                                       
 static uint8_t *nothing;                                                            // What is read where there is nothing
 static uint8_t control,ioControl;                                                   // $0000 and $0001
 static uint8_t luts[4][8];
+static uint8_t extensions[4][2];                                                    // The K2's $0002 and $0003
+static struct { int block;uint8_t *first,*second; } others[OTHERS];                 // Flash for each generation. NULL is unused
 static bool expansionThere = false,expansionWrite = false;
 static uintptr_t readRegion[8],writeRegion[8],fetchRegion[8];                       // 0 : look more closely
 
@@ -68,7 +77,30 @@ uint8_t *F256Physical(void) { return physical; }
 void F256LoadFlash(int block,const uint8_t *data,int size) {
     const int at = block * F256_BLOCK;
     if (at + size > F256_FLASH_SIZE) size = F256_FLASH_SIZE - at;
-    if (size > 0) memcpy(physical + F256_FLASH + at,data,size);
+    if (size <= 0) return;
+    for (int i = 0;i < OTHERS;i++) {                                                // It is the same for all of them now.
+        if (others[i].first == NULL || others[i].block < block || others[i].block * F256_BLOCK >= at + size) continue;
+        free(others[i].first);others[i].first = NULL;
+    }
+    memcpy(physical + F256_FLASH + at,data,size);
+}
+
+/**
+ * @brief      Say what the K2 and Jr2 have in a block of the flash instead of what is in it now. A reset changes them.
+ *
+ * @param[in]  size  At most 8K
+ */
+void F256LoadSecondFlash(int block,const uint8_t *data,int size) {
+    for (int i = 0;i < OTHERS;i++) {
+        if (others[i].first != NULL) continue;
+        uint8_t *both = _Allocate(F256_BLOCK * 2);
+        if (both == NULL) return;
+        memcpy(both,physical + F256_FLASH + block * F256_BLOCK,F256_BLOCK);
+        memset(both + F256_BLOCK,0xFF,F256_BLOCK);
+        memcpy(both + F256_BLOCK,data,size > F256_BLOCK ? F256_BLOCK : size);
+        others[i].block = block;others[i].first = both;others[i].second = both + F256_BLOCK;
+        return;
+    }
 }
 
 /**
@@ -83,10 +115,12 @@ static void KEEPINRAM(_SetSlot)(int slot) {
         return;
     }
     const int block = luts[control & 3][slot];
-    const bool isRAM = block < F256_RAM_SIZE / F256_BLOCK;
-    const bool isExpansion = block >= F256_EXPANSION / F256_BLOCK;
+    const bool isRAM = block < RAM_BLOCKS;
+    const bool isExpansion = block >= EXPANSION_BLOCK;
     const bool there = block < BLOCKS && (!isExpansion || expansionThere);
-    readRegion[slot] = fetchRegion[slot] = (uintptr_t)(there ? physical + block * F256_BLOCK : nothing) - base;
+    const int quarter = isRAM ? (extensions[control & 3][slot >> 2] >> ((slot & 3) * 2)) & 3 : 0;
+    const uint32_t at = isRAM ? (block + quarter * RAM_BLOCKS) * F256_BLOCK : F256_FLASH + (block - RAM_BLOCKS) * F256_BLOCK;
+    readRegion[slot] = fetchRegion[slot] = (uintptr_t)(there ? physical + at : nothing) - base;
     writeRegion[slot] = (isRAM || (isExpansion && there && expansionWrite)) ? readRegion[slot] : 0;
 }
 
@@ -104,8 +138,12 @@ void F256SetExpansionWrite(bool canWrite,bool there) { expansionWrite = canWrite
  */
 void F256MemoryReset(bool hard) {
     control = ioControl = 0;
+    for (int i = 0;i < OTHERS;i++) {
+        if (others[i].first != NULL) memcpy(physical + F256_FLASH + others[i].block * F256_BLOCK,f256.second ? others[i].second : others[i].first,F256_BLOCK);
+    }
+    if (hard || !f256.second) memset(extensions,0,sizeof(extensions));
     if (hard) {
-        memset(physical,0,F256_RAM_SIZE);
+        memset(physical,0,F256_RAM_SIZE_2);
         if (expansionWrite) memset(physical + F256_EXPANSION,0,F256_EXPANSION_SIZE);
         for (int i = 0;i < 4;i++) {
             for (int j = 0;j < 7;j++) luts[i][j] = j;
@@ -116,6 +154,7 @@ void F256MemoryReset(bool hard) {
 }
 
 uint8_t F256GetSlot(int lut,int slot) { return luts[lut & 3][slot & 7]; }
+uint8_t F256GetExtensions(int lut,int half) { return extensions[lut & 3][half & 1]; }
 int F256GetLUT(void) { return control & 3; }
 
 // *******************************************************************************************
@@ -133,6 +172,7 @@ static uint8_t KEEPINRAM(_ReadMMU)(uint32_t a) {
     if (a == 0) return control;
     if (a == 1) return ioControl;
     if (a >= 8 && (control & EDITING)) return luts[(control >> 4) & 3][a - 8];
+    if (a < 4 && f256.second && (control & EDITING)) return extensions[(control >> 4) & 3][a - 2];
     return *(uint8_t *)(readRegion[0] + a);
 }
 
@@ -146,6 +186,9 @@ static void KEEPINRAM(_WriteMMU)(uint32_t a,uint8_t d) {
     } else if (a >= 8 && (control & EDITING)) {
         luts[(control >> 4) & 3][a - 8] = d;
         if (((control >> 4) & 3) == (control & 3)) _SetSlot(a - 8);
+    } else if (a < 4 && f256.second && (control & EDITING)) {
+        extensions[(control >> 4) & 3][a - 2] = d;
+        if (((control >> 4) & 3) == (control & 3)) _SetAll();
     } else if (writeRegion[0] != 0) *(uint8_t *)(writeRegion[0] + a) = d;
 }
 
@@ -214,12 +257,21 @@ uint8_t F256ReadMemory(uint16_t a) {
 
 void F256WriteMemory(uint16_t a,uint8_t d) { _Write(a,d,f256.runEnd - f256.clock); }
 
+//
+//      All of it, one after another : the RAM that there is, then the flash and the expansion.
+//
+uint32_t F256PhysicalSize(void) { return F256_MEMORY_SIZE - (f256.second ? 0 : F256_RAM_SIZE_2 - F256_RAM_SIZE); }
+
+static uint32_t _Place(uint32_t a) { return (!f256.second && a >= F256_RAM_SIZE) ? a + F256_RAM_SIZE_2 - F256_RAM_SIZE : a; }
+
 uint8_t F256ReadPhysical(uint32_t a) {
+    a = _Place(a);
     if (a >= F256_MEMORY_SIZE || (a >= F256_EXPANSION && !expansionThere)) return 0xFF;
     return physical[a];
 }
 
 void F256WritePhysical(uint32_t a,uint8_t d) {
+    a = _Place(a);
     if (a >= F256_MEMORY_SIZE) return;
     physical[a] = d;tinyVicky.changed = true;
 }

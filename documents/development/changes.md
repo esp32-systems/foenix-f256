@@ -2,6 +2,10 @@
 
 What has changed, newest first.
 
+## 1.2, 1st January 2027
+
+- **The F256K2 and F256Jr2**, as two more models : 2MB, a CPU at 12.6MHz, the K2's own keyboard, a second SD card inside, and their banners. `-model k2`, `-core`, `-sd2`, and in the menu. **They need two more files of the firmware** : `getroms.py` gets them, and `roms.md` has their names.
+
 ## 1.1, 31st December 2026
 
 - **The board draws many more of the frames** : all of SuperBASIC's, and 40 to 55 of the 60 in the games tried, where it was 22 to 30. A frame can start before the last is finished, lines are drawn straight into the scaler's strips, tiles and bitmaps are read four pixels at a time, and a line the same as the one above is copied. The pictures are exactly as before.

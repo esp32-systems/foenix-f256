@@ -1,11 +1,13 @@
   -speed <n>       run at n times the speed (1-16) ; 0 is flat out
   -frames <n>      run for n frames, then close
-  -model <k or jr> an F256K (the usual one), or an F256Jr
+  -model <name>    k (the usual one), jr, k2 or jr2
+  -core <1 or 2>   the CPU at 6.3MHz or 12.6MHz. Usually it is 1 for k and jr, 2 for k2 and jr2
   -c816            have a 65C816, not a 65C02
   -switches <hex>  the DIP switches that are on
   -expansion       have 256K of RAM in the expansion socket
   -cart <file>     or a cartridge, on the storage
   -sd <name>       an SD card : an image on the storage, or a directory of it
+  -sd2 <image>     the card inside a K2 or Jr2
   -newsd <image> <MB>  make an empty one (64 to 2047), and use it
   -flash <block> <file>  put a file, on the PC, in the flash (hex, 40 to 7F)
   -load <file>     start a program, a file on the PC : .pgz .pgx .kup or .bas

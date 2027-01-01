@@ -23,7 +23,7 @@
 #define START           (0x80)
 #define BUSY            (0x80)                                                      // In the status
 
-#define COPY_RATE       (16)                                                        // Bytes in 3 cycles
+#define COPY_RATE       (16)                                                        // Bytes in 3 cycles, or 6 of a 2x core's
 #define FILL_RATE       (48)
 
 static uint8_t registers[32];
@@ -49,7 +49,7 @@ void F256DMAWrite(int reg,uint8_t data) {
     registers[reg & 31] = data;
     if (!starts || busy) return;
     from = _Get(4,3);to = _Get(8,3);
-    if (data & TWO_WAYS) { width = _Get(12,2);lines = _Get(14,2); } else { width = _Get(12,3) & 0x7FFFF;lines = 1; }
+    if (data & TWO_WAYS) { width = _Get(12,2);lines = _Get(14,2); } else { width = _Get(12,3) & (f256.second ? F256_RAM_SIZE_2 - 1 : F256_RAM_SIZE - 1);lines = 1; }
     count = width;
     busy = true;
     F256StopCPU();                                                                  // If this is the blank, it goes at once.
@@ -64,13 +64,15 @@ void F256DMAWrite(int reg,uint8_t data) {
  */
 int F256DMARun(int cycles) {
     uint8_t *ram = F256Physical();
+    const uint32_t mask = (f256.second ? F256_RAM_SIZE_2 : F256_RAM_SIZE) - 1;
+    const int time = 3 << f256.fast;
     const uint8_t control = registers[0];
     const int rate = (control & FILL) ? FILL_RATE : COPY_RATE;
-    int most = cycles * rate / 3;
+    int most = cycles * rate / time;
     while (most > 0 && lines > 0 && width > 0) {
         const uint32_t n = ((int)count < most) ? count : (uint32_t)most;
         for (uint32_t i = 0;i < n;i++) {
-            ram[to++ & (F256_RAM_SIZE - 1)] = (control & FILL) ? registers[1] : ram[from & (F256_RAM_SIZE - 1)];
+            ram[to++ & mask] = (control & FILL) ? registers[1] : ram[from & mask];
             from++;
         }
         most -= n;count -= n;
@@ -84,5 +86,5 @@ int F256DMARun(int cycles) {
         busy = false;
         if (control & INTERRUPTS) F256Interrupt(F256_INT_DMA);
     }
-    return cycles - ((most > 0) ? most * 3 / rate : 0);
+    return cycles - ((most > 0) ? most * time / rate : 0);
 }

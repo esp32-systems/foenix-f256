@@ -39,6 +39,7 @@
 #define EVENTS          (8192)                                                      // A power of 2
 #define BLOCK           (240)                                                       // The most made at once
 
+#define NOW             (f256.clock >> f256.fast)                                   // In the usual clock, which all sound is
 #define MS(n)           ((n) * (F256_CLOCK / 1000))
 #define NEAREST         MS(3)                                                       // It should be this far behind, at least
 #define FURTHEST        MS(100)                                                     // More than this and some is missed out
@@ -244,10 +245,11 @@ static void KEEPINRAM(_Queue)(int what,uint8_t reg,uint8_t data,uint64_t now) {
  * @brief      Write $D400 to $D61F.
  */
 void KEEPINRAM(F256SoundWrite)(uint16_t a,uint8_t d,uint64_t now) {
+    now >>= f256.fast;
     if (a < 0xD580) {
         if ((a & 0xFF) < 0x20) SIDWriteAt(a,d,_SIDTime(now));
     } else if (a < 0xD600) {
-        if (f256.model != F256_K) return;                                           // The F256Jr hasn't one.
+        if (f256.model == F256_JR) return;                                          // It hasn't one.
         if (a == 0xD580) { oplRegister = d;oplSecond = false; }
         if (a == 0xD582) { oplHigh = d;oplSecond = true; }
         if (a == 0xD581) _Queue(oplSecond ? WRITE_OPL_HIGH : WRITE_OPL,oplSecond ? oplHigh : oplRegister,d,now);
@@ -259,7 +261,7 @@ void KEEPINRAM(F256SoundWrite)(uint16_t a,uint8_t d,uint64_t now) {
 }
 
 uint8_t F256SoundRead(uint16_t a,uint64_t now) {
-    const int data = (a < 0xD580 && (a & 0xFF) < 0x20) ? SIDReadAt(a,_SIDTime(now)) : 0;
+    const int data = (a < 0xD580 && (a & 0xFF) < 0x20) ? SIDReadAt(a,_SIDTime(now >> f256.fast)) : 0;
     return (data < 0) ? 0 : data;
 }
 
@@ -268,6 +270,7 @@ uint8_t F256SoundRead(uint16_t a,uint64_t now) {
  */
 void F256SoundSystem(uint8_t control,uint8_t mixing,uint64_t now) {
     static uint8_t was = 0;
+    now >>= f256.fast;
     if (f256.model == F256_JR && ((control ^ was) & 0x10)) _Queue(WRITE_BUZZER,0,control & 0x10,now);
     was = control;
     if (((mixing ^ mixingNow) & 0x0C) == 0) return;
@@ -279,11 +282,11 @@ void F256SoundSystem(uint8_t control,uint8_t mixing,uint64_t now) {
 void F256SoundReset(void) {
     oplRegister = oplHigh = 0;oplSecond = false;mixingNow = 0;
     _SetSIDs(false);
-    SIDReset(_SIDTime(f256.clock));
-    _Queue(RESET_ALL,0,0,f256.clock);
+    SIDReset(_SIDTime(NOW));
+    _Queue(RESET_ALL,0,0,NOW);
 }
 
-void KEEPINRAM(F256SoundLine)(void) { machineTime = (uint32_t)f256.clock; }
+void KEEPINRAM(F256SoundLine)(void) { machineTime = (uint32_t)NOW; }
 
 // *******************************************************************************************
 //
@@ -331,14 +334,14 @@ void F256StopRecording(void) {
  * @brief      Each frame : if it is being recorded, make its sound now.
  */
 void F256SoundFrame(void) {
-    SIDAdvance(_SIDTime(f256.clock));
+    SIDAdvance(_SIDTime(NOW));
     if (recording == NULL) return;
     int16_t stereo[BLOCK * 2];
     _Lock();
     while (true) {
         const uint64_t all = part + (uint64_t)BLOCK * F256_CLOCK;
         const uint32_t cycles = all / OUTPUT_RATE;
-        if (soundTime + cycles > f256.clock) break;
+        if (soundTime + cycles > NOW) break;
         part = all - (uint64_t)cycles * OUTPUT_RATE;
         SIDMake(_SIDTime(soundTime + cycles),stereo,BLOCK);
         _MakeBlock(stereo,BLOCK,cycles,false);

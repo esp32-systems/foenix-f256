@@ -108,9 +108,9 @@ bool KEEPINRAM(F256Update)(void) {
         lastDrawn = onTime ? lastDrawn + SEEN_US : now;
         statistics.drawn++;
     }
-    const uint64_t clock = f256.clock;
+    const uint64_t clock = f256.clock >> f256.fast;
     F256RunFrame(draw);
-    ticksSince += f256.clock - clock;                                               // (It isn't always the same.)
+    ticksSince += (f256.clock >> f256.fast) - clock;                                               // (It isn't always the same.)
     statistics.frames++;
     int taken = COMClockMicroseconds() - now;
     statistics.busy += taken;

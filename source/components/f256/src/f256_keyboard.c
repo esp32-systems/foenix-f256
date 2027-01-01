@@ -89,17 +89,18 @@ static void _MakeMatrix(void) {
         if (k->with == K_FOENIX && shift) key = (k->usb == 0x35) ? KEY(4,0) : KEY(3,0); // ~ is 7, and | is 9.
         _Press(key);
     }
+    if (f256.model == F256_K2) F256SecondKeys(matrix,extras);
 }
 
 /**
- * @brief      A key has gone down, or up. On the F256Jr it goes to its PS/2 port.
+ * @brief      A key has gone down, or up. On the F256Jr and Jr2 it goes to its PS/2 port.
  *
  * @param[in]  code  USB's
  */
 void F256KeyChanged(uint8_t code,bool isDown) {
     if (down[code] == isDown) return;
     down[code] = isDown;
-    if (f256.model == F256_JR) { F256PS2Key(code,isDown);return; }
+    if (f256.model == F256_JR || f256.model == F256_JR2) { F256PS2Key(code,isDown);return; }
     if (isDown) for (int i = 0;i < KEYS;i++) if (keys[i].usb == code && keys[i].with != NO_KEY) { laterKey = code;later = WAIT; }
     _MakeMatrix();
 }

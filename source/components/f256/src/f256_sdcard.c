@@ -13,7 +13,9 @@
 //      block is 512 bytes with a token ($FE) before it, and two bytes of CRC (not checked) after. It is
 //      always ready, and a transfer takes no time. It is an SDHC card, so addresses are blocks.
 //
-//      On the PC it can be a directory instead of an image : f256_folder.c makes the blocks of it.
+//      The K2 and Jr2 have another inside them, with its own registers. It is always an image.
+//
+//      On the PC the first can be a directory instead of an image : f256_folder.c makes the blocks of it.
 //
 
 #include <string.h>
@@ -27,24 +29,30 @@
 #define TOKEN           (0xFE)
 #define SYNC_FRAMES     (30)                                                        // Writes are really there after this
 
-static int32_t image = -1;
-static bool folder = false;                                                         // It is a directory
-static uint8_t control = 0,received = 0xFF;                                         // The registers
-static uint32_t blocks = 0;                                                         // How big it is
-static char imageName[FS_MAXFILENAMESIZE * 2 + 1] = "";
-static uint8_t *cache = NULL;
-static int32_t cacheAt = -1;                                                        // The first block in it
+#define CARDS           (2)
 
-static uint8_t command[6];
-static int commandSize = 0;
-static uint8_t answer[BLOCK + 24];                                                  // To be sent
-static int answerSize = 0,answerAt = 0;
-static bool idle = true,application = false;                                        // application : CMD55, so ACMD next
-static bool readingOn = false;                                                      // CMD18 : block after block
-static uint32_t block = 0;                                                          // Being read or written
-static enum { NO_WRITE,WAIT_TOKEN,WRITING } writeState = NO_WRITE;
-static uint8_t written[BLOCK + 2];
-static int writtenSize = 0,syncIn = 0;
+typedef struct {
+    int32_t image;                                                                  // The file, or -1
+    bool folder;                                                                    // It is a directory (the first only)
+    uint8_t control,received;                                                       // The registers
+    uint32_t blocks;                                                                // How big it is
+    char imageName[FS_MAXFILENAMESIZE * 2 + 1];
+    uint8_t *cache;
+    int32_t cacheAt;                                                                // The first block in it
+    uint8_t command[6];
+    int commandSize;
+    uint8_t answer[BLOCK + 24];                                                     // To be sent
+    int answerSize,answerAt;
+    bool idle,application;                                                          // application : CMD55, so ACMD next
+    bool readingOn;                                                                 // CMD18 : block after block
+    uint32_t block;                                                                 // Being read or written
+    enum { NO_WRITE,WAIT_TOKEN,WRITING } writeState;
+    uint8_t written[BLOCK + 2];
+    int writtenSize,syncIn;
+} CARD;
+
+static CARD cards[CARDS] = { { .image = -1,.received = 0xFF,.cacheAt = -1,.idle = true },{ .image = -1,.received = 0xFF,.cacheAt = -1,.idle = true } };
+static CARD *c = cards;                                                             // The one in use. Anything public sets it
 
 // *******************************************************************************************
 //
@@ -54,24 +62,24 @@ static int writtenSize = 0,syncIn = 0;
 
 static bool _ReadBlock(uint32_t n,uint8_t *data) {
     const int32_t first = n - n % CACHE;
-    if (n >= blocks) return false;
-    if (folder) return F256FolderRead(n,data);
-    if (cacheAt != first) {
-        cacheAt = -1;
-        const int wanted = (blocks - first < CACHE) ? blocks - first : CACHE;
-        if (FSSeek(image,first * BLOCK) != 0 || FSRead(image,cache,wanted * BLOCK) != wanted * BLOCK) return false;
-        cacheAt = first;
+    if (n >= c->blocks) return false;
+    if (c->folder) return F256FolderRead(n,data);
+    if (c->cacheAt != first) {
+        c->cacheAt = -1;
+        const int wanted = (c->blocks - first < CACHE) ? c->blocks - first : CACHE;
+        if (FSSeek(c->image,first * BLOCK) != 0 || FSRead(c->image,c->cache,wanted * BLOCK) != wanted * BLOCK) return false;
+        c->cacheAt = first;
     }
-    memcpy(data,cache + (n % CACHE) * BLOCK,BLOCK);
+    memcpy(data,c->cache + (n % CACHE) * BLOCK,BLOCK);
     return true;
 }
 
 static bool _WriteBlock(uint32_t n,uint8_t *data) {
-    if (n >= blocks) return false;
-    if (folder) { syncIn = SYNC_FRAMES;return F256FolderWrite(n,data); }
-    if (cacheAt == (int32_t)(n - n % CACHE)) memcpy(cache + (n % CACHE) * BLOCK,data,BLOCK);
-    syncIn = SYNC_FRAMES;
-    return FSSeek(image,n * BLOCK) == 0 && FSWrite(image,data,BLOCK) == BLOCK;
+    if (n >= c->blocks) return false;
+    if (c->folder) { c->syncIn = SYNC_FRAMES;return F256FolderWrite(n,data); }
+    if (c->cacheAt == (int32_t)(n - n % CACHE)) memcpy(c->cache + (n % CACHE) * BLOCK,data,BLOCK);
+    c->syncIn = SYNC_FRAMES;
+    return FSSeek(c->image,n * BLOCK) == 0 && FSWrite(c->image,data,BLOCK) == BLOCK;
 }
 
 // *******************************************************************************************
@@ -80,28 +88,28 @@ static bool _WriteBlock(uint32_t n,uint8_t *data) {
 //
 // *******************************************************************************************
 
-static void _Answer(uint8_t data) { if (answerSize < (int)sizeof(answer)) answer[answerSize++] = data; }
+static void _Answer(uint8_t data) { if (c->answerSize < (int)sizeof(c->answer)) c->answer[c->answerSize++] = data; }
 
 /**
  * @brief      Send a block of data : the token, it, and a CRC.
  */
 static void _AnswerData(const uint8_t *data,int size) {
-    if (answerSize + size + 4 > (int)sizeof(answer)) return;
+    if (c->answerSize + size + 4 > (int)sizeof(c->answer)) return;
     _Answer(0xFF);_Answer(TOKEN);
-    memcpy(answer + answerSize,data,size);answerSize += size;
+    memcpy(c->answer + c->answerSize,data,size);c->answerSize += size;
     _Answer(0xFF);_Answer(0xFF);
 }
 
 static void _AnswerBlock(void) {
     uint8_t data[BLOCK];
-    if (_ReadBlock(block,data)) _AnswerData(data,BLOCK); else { _Answer(0xFF);_Answer(0x08);readingOn = false; }
+    if (_ReadBlock(c->block,data)) _AnswerData(data,BLOCK); else { _Answer(0xFF);_Answer(0x08);c->readingOn = false; }
 }
 
 /**
  * @brief      CMD9 : how big it is, and what it can do. As an SDHC card's.
  */
 static void _AnswerCSD(void) {
-    const uint32_t size = blocks / 1024 - 1;
+    const uint32_t size = c->blocks / 1024 - 1;
     const uint8_t csd[16] = { 0x40,0x0E,0x00,0x32,0x5B,0x59,0x00,(size >> 16) & 0x3F,size >> 8,size,0x7F,0x80,0x0A,0x40,0x00,0x01 };
     _AnswerData(csd,16);
 }
@@ -110,33 +118,33 @@ static void _AnswerCSD(void) {
  * @brief      All six bytes of a command are here.
  */
 static void _Command(void) {
-    const int number = command[0] & 0x3F;
-    const uint32_t value = ((uint32_t)command[1] << 24) | (command[2] << 16) | (command[3] << 8) | command[4];
-    const bool isApplication = application;
-    answerSize = answerAt = 0;readingOn = application = false;writeState = NO_WRITE;
+    const int number = c->command[0] & 0x3F;
+    const uint32_t value = ((uint32_t)c->command[1] << 24) | (c->command[2] << 16) | (c->command[3] << 8) | c->command[4];
+    const bool isApplication = c->application;
+    c->answerSize = c->answerAt = 0;c->readingOn = c->application = false;c->writeState = NO_WRITE;
     _Answer(0xFF);                                                                  // It answers a byte later
-    if (isApplication && number == 41) { idle = false;_Answer(0);return; }          // (It starts at once.)
+    if (isApplication && number == 41) { c->idle = false;_Answer(0);return; }       // (It starts at once.)
     switch(number) {
-        case 0:     idle = true;_Answer(1);return;
-        case 8:     _Answer(idle);_Answer(0);_Answer(0);_Answer(command[3] & 15);_Answer(command[4]);return;
-        case 55:    application = true;_Answer(idle);return;
-        case 58:    _Answer(idle);_Answer(idle ? 0x40 : 0xC0);_Answer(0xFF);_Answer(0x80);_Answer(0);return;
+        case 0:     c->idle = true;_Answer(1);return;
+        case 8:     _Answer(c->idle);_Answer(0);_Answer(0);_Answer(c->command[3] & 15);_Answer(c->command[4]);return;
+        case 55:    c->application = true;_Answer(c->idle);return;
+        case 58:    _Answer(c->idle);_Answer(c->idle ? 0x40 : 0xC0);_Answer(0xFF);_Answer(0x80);_Answer(0);return;
         case 59:                                                                    // CRCs on or off
-        case 16:    _Answer(idle);return;                                           // The size of a block, which is fixed
+        case 16:    _Answer(c->idle);return;                                        // The size of a block, which is fixed
     }
-    if (idle) { _Answer(5);return; }                                                // Not until it has started
-    block = value;
+    if (c->idle) { _Answer(5);return; }                                             // Not until it has started
+    c->block = value;
     switch(number) {
         case 9:     _Answer(0);_AnswerCSD();return;
         case 10:    _Answer(0);_AnswerData((const uint8_t *)"\1XXF256SD\x10\0\0\0\1\1\x8C\1",16);return;
         case 12:    _Answer(0);return;
         case 13:    _Answer(0);_Answer(0);return;
-        case 17:    if (value >= blocks) _Answer(0x40); else { _Answer(0);_AnswerBlock(); }
+        case 17:    if (value >= c->blocks) _Answer(0x40); else { _Answer(0);_AnswerBlock(); }
                     return;
-        case 18:    if (value >= blocks) _Answer(0x40); else { _Answer(0);readingOn = true;_AnswerBlock(); }
+        case 18:    if (value >= c->blocks) _Answer(0x40); else { _Answer(0);c->readingOn = true;_AnswerBlock(); }
                     return;
-        case 24:    _Answer(value >= blocks ? 0x40 : 0);
-                    if (value < blocks) writeState = WAIT_TOKEN;
+        case 24:    _Answer(value >= c->blocks ? 0x40 : 0);
+                    if (value < c->blocks) c->writeState = WAIT_TOKEN;
                     return;
     }
     _Answer(4);                                                                     // Not one it knows
@@ -146,44 +154,50 @@ static void _Command(void) {
  * @brief      Send a byte to the card, and have one back.
  */
 static uint8_t _Transfer(uint8_t data) {
-    if (writeState == WAIT_TOKEN && answerAt == answerSize && data == TOKEN) {
-        writeState = WRITING;writtenSize = 0;
+    if (c->writeState == WAIT_TOKEN && c->answerAt == c->answerSize && data == TOKEN) {
+        c->writeState = WRITING;c->writtenSize = 0;
         return 0xFF;
     }
-    if (writeState == WRITING) {
-        written[writtenSize++] = data;
-        if (writtenSize == sizeof(written)) {
-            writeState = NO_WRITE;answerSize = answerAt = 0;
-            _Answer(_WriteBlock(block,written) ? 0xE5 : 0xED);                      // Accepted, or an error
+    if (c->writeState == WRITING) {
+        c->written[c->writtenSize++] = data;
+        if (c->writtenSize == sizeof(c->written)) {
+            c->writeState = NO_WRITE;c->answerSize = c->answerAt = 0;
+            _Answer(_WriteBlock(c->block,c->written) ? 0xE5 : 0xED);                // Accepted, or an error
         }
         return 0xFF;
     }
-    if (commandSize > 0 || (data & 0xC0) == 0x40) {                                 // A command starts 01.
-        command[commandSize++] = data;
-        if (commandSize == 6) { commandSize = 0;_Command(); }
+    if (c->commandSize > 0 || (data & 0xC0) == 0x40) {                              // A command starts 01.
+        c->command[c->commandSize++] = data;
+        if (c->commandSize == 6) { c->commandSize = 0;_Command(); }
         return 0xFF;
     }
-    if (answerAt == answerSize && readingOn) { answerSize = answerAt = 0;block++;_AnswerBlock(); }
-    return (answerAt < answerSize) ? answer[answerAt++] : 0xFF;
+    if (c->answerAt == c->answerSize && c->readingOn) { c->answerSize = c->answerAt = 0;c->block++;_AnswerBlock(); }
+    return (c->answerAt < c->answerSize) ? c->answer[c->answerAt++] : 0xFF;
 }
 
 static void _Select(void) {
-    commandSize = answerSize = answerAt = 0;writeState = NO_WRITE;readingOn = false;
+    c->commandSize = c->answerSize = c->answerAt = 0;c->writeState = NO_WRITE;c->readingOn = false;
 }
+
+static bool _IsThere(void) { return c->image >= 0 || c->folder; }
 
 //
 //      The registers : control (bit 0 selects the card, and bit 7 is busy, which it never is), and data.
 //
-uint8_t F256CardRead(int reg) { return (reg == 0) ? control & 3 : (reg == 1) ? received : 0; }
-
-void F256CardWrite(int reg,uint8_t data) {
-    if (reg == 0) {
-        if ((control ^ data) & 1) _Select();
-        control = data;
-    } else if (reg == 1) received = ((control & 1) && F256CardThere()) ? _Transfer(data) : 0xFF;
+uint8_t F256CardRead(int card,int reg) {
+    c = &cards[card];
+    return (reg == 0) ? c->control & 3 : (reg == 1) ? c->received : 0;
 }
 
-bool F256CardThere(void) { return image >= 0 || folder; }
+void F256CardWrite(int card,int reg,uint8_t data) {
+    c = &cards[card];
+    if (reg == 0) {
+        if ((c->control ^ data) & 1) _Select();
+        c->control = data;
+    } else if (reg == 1) c->received = ((c->control & 1) && _IsThere()) ? _Transfer(data) : 0xFF;
+}
+
+bool F256CardThere(void) { return cards[0].image >= 0 || cards[0].folder; }
 
 // *******************************************************************************************
 //
@@ -192,35 +206,47 @@ bool F256CardThere(void) { return image >= 0 || folder; }
 // *******************************************************************************************
 
 /**
- * @brief      Take the card out.
+ * @brief      Take the one in use out. Only the first has a switch to say so.
  */
-void F256EjectCard(void) {
-    if (image >= 0) FSClose(image);
-    if (folder) F256FolderClose();
-    if (F256CardThere()) F256Interrupt(F256_INT_CARD);
-    image = -1;folder = false;imageName[0] = '\0';syncIn = 0;
+static void _Eject(void) {
+    if (c->image >= 0) FSClose(c->image);
+    if (c->folder) F256FolderClose();
+    if (c == cards && F256CardThere()) F256Interrupt(F256_INT_CARD);
+    c->image = -1;c->folder = false;c->imageName[0] = '\0';c->syncIn = 0;
 }
 
+void F256EjectCard(void) { c = cards;_Eject(); }
+
 /**
- * @brief      Put a card in.
+ * @brief      Put an image in the one in use.
  *
  * @param[in]  name  An image, on the storage
  *
  * @return     false if it can't be read.
  */
-bool F256InsertCard(const char *name) {
-    F256EjectCard();
-    if (cache == NULL && (cache = malloc(BLOCK * CACHE)) == NULL) return false;
-    snprintf(imageName,sizeof(imageName),"%s",name);
-    image = FSOpenMode(imageName,FSMODE_READ | FSMODE_WRITE);
-    if (image < 0) { imageName[0] = '\0';return false; }
-    blocks = (uint32_t)FSSize(image) / BLOCK;
-    FSFastSeek(image);
-    cacheAt = -1;idle = true;application = false;
+static bool _Insert(const char *name) {
+    _Eject();
+    if (c->cache == NULL && (c->cache = malloc(BLOCK * CACHE)) == NULL) return false;
+    snprintf(c->imageName,sizeof(c->imageName),"%s",name);
+    c->image = FSOpenMode(c->imageName,FSMODE_READ | FSMODE_WRITE);
+    if (c->image < 0) { c->imageName[0] = '\0';return false; }
+    c->blocks = (uint32_t)FSSize(c->image) / BLOCK;
+    FSFastSeek(c->image);
+    c->cacheAt = -1;c->idle = true;c->application = false;
     _Select();
-    F256Interrupt(F256_INT_CARD);
+    if (c == cards) F256Interrupt(F256_INT_CARD);
     return true;
 }
+
+bool F256InsertCard(const char *name) { c = cards;return _Insert(name); }
+
+bool F256InsertSecondCard(const char *name) {
+    c = &cards[1];
+    if (name[0] == '\0') { _Eject();return true; }
+    return _Insert(name);
+}
+
+const char *F256GetSecondCard(void) { return cards[1].imageName; }
 
 /**
  * @brief      Put a card in that is made from a directory (on the PC). What is written to it goes back there.
@@ -229,23 +255,26 @@ bool F256InsertCard(const char *name) {
  */
 bool F256InsertDirectory(const char *name) {
     F256EjectCard();
-    if (!F256FolderOpen(name,&blocks)) return false;
-    snprintf(imageName,sizeof(imageName),"%s",name);
-    folder = true;idle = true;application = false;
+    if (!F256FolderOpen(name,&c->blocks)) return false;
+    snprintf(c->imageName,sizeof(c->imageName),"%s",name);
+    c->folder = true;c->idle = true;c->application = false;
     _Select();
     F256Interrupt(F256_INT_CARD);
     return true;
 }
 
-bool F256IsDirectoryCard(void) { return folder; }
+bool F256IsDirectoryCard(void) { return cards[0].folder; }
 
-const char *F256GetCard(void) { return imageName; }
+const char *F256GetCard(void) { return cards[0].imageName; }
 
 /**
  * @brief      Each frame : a while after the last write, make sure it is all there.
  */
 void F256CardFrame(void) {
-    if (syncIn != 0 && --syncIn == 0) { if (folder) F256FolderSync(); else FSSync(image); }
+    for (c = cards;c < cards + CARDS;c++) {
+        if (c->syncIn != 0 && --c->syncIn == 0) { if (c->folder) F256FolderSync(); else FSSync(c->image); }
+    }
+    c = cards;
 }
 
 // *******************************************************************************************

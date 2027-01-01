@@ -24,7 +24,7 @@
 #define INTERRUPTS      (0x80)                                                      // The second timer needs this
 #define THEN_CLEAR      (0x01)                                                      // In the compare's control register
 #define THEN_LOAD       (0x02)
-#define DOTS            (4)                                                         // A cycle
+#define DOTS            (4 >> f256.fast)                                            // A cycle
 #define MASK            (0xFFFFFF)
 
 typedef struct {

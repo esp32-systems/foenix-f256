@@ -16,12 +16,14 @@
 //
 //          -speed <n>          Run at n times the speed, 1-16 ; 0 is flat out
 //          -frames <n>         Run for n frames, then close
-//          -model <k or jr>    An F256K, or an F256Jr
+//          -model <name>       k, jr, k2 or jr2 : an F256K, F256Jr, F256K2 or F256Jr2
+//          -core <1 or 2>      The CPU at 6.3MHz or 12.6MHz. Usually it is 2 in the last two
 //          -c816               Have a 65C816, not a 65C02
 //          -switches <hex>     The DIP switches that are on
 //          -expansion          Have 256K of RAM in the expansion socket
 //          -cart <file>        Or a cartridge, on the storage
 //          -sd <name>          An SD card : an image on the storage, or a directory of it
+//          -sd2 <image>        The card inside an F256K2 or Jr2
 //          -newsd <image> <MB> Make an empty one, and use it
 //          -flash <block> <file>   Put a file (on the PC) in the flash, from this block (hex, $40-$7F)
 //          -load <file>        Start a program (on the PC) once BASIC is ready : .pgz .pgx .kup or .bas
@@ -72,12 +74,14 @@ static ROMFILE firmware[] = {
     { "fm.00",8192,true },{ "fm.01",8192,true },{ "fm.02",8192,true },{ "fm.03",8192,true },
     { "fm.04",8192,true },{ "fm.05",8192,true },{ "fm.06",8192,true },{ "fm.07",8192,true },
     { "mless01.bin",8192,true },{ "mless02.bin",8192,true },{ "mless03.bin",8192,true },{ "mless04.bin",8192,true },
-    { NULL }
+    { "sb03-gen2.bin",8192,true },{ "sb04-gen2.bin",8192,true },                    // SuperBASIC's for the K2 and Jr2, which are
+    { NULL }                                                                        // called sb03.bin and sb04.bin too.
 };
 static const uint8_t firmwareBlock[] = {
     0x3B,0x3C,0x3D,0x3E,0x3F, 2,3,4,5, 1,6,7,8, 0x0A,0x0B,0x0C,0x0D,0x0E,0x0F,
-    0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17, 0x18,0x19,0x1A,0x1B
+    0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17, 0x18,0x19,0x1A,0x1B, 4,5
 };
+#define SECOND_FIRMWARE (31)                                                        // The first that is only for those
 
 /**
  * @brief      Read a file of the PC's.
@@ -100,6 +104,15 @@ static bool _InsertCard(const char *name) {
 }
 
 /**
+ * @brief      -model : its name, without the F256.
+ */
+static bool _SetModel(const char *name) {
+    for (int i = 0;i < F256_MODELS;i++) if (strcasecmp(F256GetModelName(i) + 4,name) == 0) { F256SetModel(i);return true; }
+    LOG("There is no model %s",name);
+    return false;
+}
+
+/**
  * @brief      Read the command line (the runtime's ; the board has none).
  *
  * @return     false if something it names can't be used.
@@ -116,7 +129,9 @@ static bool _Options(void) {
         if (value == NULL) continue;
         if (strcmp(option,"-speed") == 0) speed = atoi(value);
         if (strcmp(option,"-frames") == 0) framesWanted = atoi(value);
-        if (strcmp(option,"-model") == 0) F256SetModel(strcasecmp(value,"jr") == 0 ? F256_JR : F256_K);
+        if (strcmp(option,"-model") == 0) ok = _SetModel(value) && ok;
+        if (strcmp(option,"-core") == 0) F256SetCore(atoi(value) == 2 ? F256_CORE_2X : F256_CORE_1X);
+        if (strcmp(option,"-sd2") == 0 && !F256InsertSecondCard(value)) { LOG("Can't read %s",value);ok = false; }
         if (strcmp(option,"-switches") == 0) F256SetSwitches(strtol(value,NULL,16));
         if (strcmp(option,"-screenshot") == 0) pictureFile = value;
         if (strcmp(option,"-cart") == 0 && !F256InsertCartridge(value)) { LOG("Can't read %s",value);ok = false; }
@@ -208,7 +223,7 @@ static bool _SaveMemory(void) {
     FILE *f = fopen(dumpFile,"wb");
     if (f == NULL) { LOG("Can't write %s",dumpFile);return false; }
     for (int a = 0;a < 0x10000;a++) fputc(F256ReadMemory(a),f);
-    for (int a = 0;a < F256_RAM_SIZE;a++) fputc(F256ReadPhysical(a),f);
+    for (int a = 0;a < (F256IsSecond() ? F256_RAM_SIZE_2 : F256_RAM_SIZE);a++) fputc(F256ReadPhysical(a),f);
     fwrite(tinyVicky.page[2],1,TV_PAGE,f);fwrite(tinyVicky.page[3],1,TV_PAGE,f);
     return fclose(f) == 0;
 }
@@ -220,7 +235,10 @@ static bool _LoadFirmware(void) {
     CTLSetWaiting(true);
     if (!ROMLoad("foenix-f256",firmware,CTLUpdate)) return false;
     for (int i = 0;firmware[i].name != NULL;i++) {
-        if (firmware[i].data != NULL) F256LoadFlash(firmwareBlock[i],firmware[i].data,firmware[i].size);
+        if (firmware[i].data != NULL) {
+            if (i < SECOND_FIRMWARE) F256LoadFlash(firmwareBlock[i],firmware[i].data,firmware[i].size);
+            else F256LoadSecondFlash(firmwareBlock[i],firmware[i].data,firmware[i].size);
+        }
         ROMFree(&firmware[i]);
     }
     CTLSetWaiting(false);

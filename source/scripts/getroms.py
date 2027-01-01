@@ -20,7 +20,8 @@ import hashlib,io,os,sys,urllib.request,zipfile
 TARGET = os.path.join(os.path.dirname(os.path.abspath(__file__)),"../../build/roms/foenix-f256")
 SOURCE = "https://github.com/wildbitscomputing/firmware/releases/download/release-2025.13.1/f256_firmware_2025.13.zip"
 #
-#       Each file, and its SHA-256. (The release's gen2 is for the K2 and Jr2.)
+#       Each file, and its SHA-256. SuperBASIC has others for the K2 and Jr2 in gen2. Two are the same, and
+#       the others have -gen2 added to their names here.
 #
 ROMS = {
     "3b.bin":"4c555c5a48aec86dc288cf4e556130c36132b830fe665bf987c7ffbde68cf5f5",
@@ -32,6 +33,8 @@ ROMS = {
     "gen1/sb02.bin":"0015960f7d8fd1b45c9a51e9a6fe4b8e9a21054ed7b22257960462fe8a0c1b8a",
     "gen1/sb03.bin":"a3484753db986b16777678c94f8353c5c68e7a90e48052c332acec8933833d7c",
     "gen1/sb04.bin":"72330d01df37aa63cec219045883f98a2c61621afe6cdc858de002eae7be2a67",
+    "gen2/sb03.bin":"60b42f48fc1c6277201d7bbf7f89faf039ee4e2568a470a9bd45ec807f9dda2a",
+    "gen2/sb04.bin":"00f8a21196c72fc68862772cc1987d8b5ec7e951d85e0d564975c29606fab9a7",
     "xdev.bin":"0af38cdca4726fda99c7aee13f7989927d9236c84e9e88ebbda7f6f14f9e41e2",
     "dos.bin":"2173c36e3d5d9511f5df8ec4030a114bf8b62e28afc89561b5c7881a4882010f",
     "pexec.bin":"07e3d633157bc7e97cc6a3f244ec07161ab84231c8665f857ce6df10c06b988b",
@@ -70,7 +73,8 @@ def Main(target):
         if hashlib.sha256(files.get(name,b"")).hexdigest() != sha: sys.exit("{0} isn't the right file".format(name))
     os.makedirs(target,exist_ok = True)
     for name in ROMS:
-        with open(os.path.join(target,os.path.basename(name)),"wb") as f: f.write(files[name])
+        to = os.path.basename(name).replace(".bin","-gen2.bin") if name.startswith("gen2/") else os.path.basename(name)
+        with open(os.path.join(target,to),"wb") as f: f.write(files[name])
     print("{0} files, in {1}".format(len(ROMS),target))
 
 if __name__ == "__main__": Main(sys.argv[1] if len(sys.argv) > 1 else TARGET)

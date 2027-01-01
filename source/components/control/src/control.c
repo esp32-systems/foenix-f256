@@ -38,7 +38,7 @@
 //      IO <page> <address> <n>     OK <data> : an I/O page's memory (C000 to DFFF), whatever the CPU sees
 //      MMU                         OK <lut> <32 slots> : the LUT in use, and all four
 //      RESET <hard>                1 as if turned off and on, 0 as the reset button
-//      MODEL [K|J]                 OK <K|J> : an F256K or F256Jr, once it is reset
+//      MODEL [K|J|K2|J2]           OK <the same> : an F256K, F256Jr, F256K2 or F256Jr2, once it is reset
 //      CARD [C|D|N|- <name> [MB]]  OK <C|D|-> <name> : the SD card. C an image on the storage, D a directory of
 //                                  it, N a new image, - none
 //      CART [name]                 OK <name> : the cartridge, - to take it out. Reset after changing it
@@ -350,8 +350,9 @@ static void _MMU(void) {
 }
 
 static void _Model(void) {
-    if (argumentCount > 1) F256SetModel(toupper(arguments[1][0]) == 'J' ? F256_JR : F256_K);
-    _Reply(F256GetModel() == F256_JR ? "OK J" : "OK K");
+    static const char *replies[F256_MODELS] = { "OK K","OK J","OK K2","OK J2" };
+    if (argumentCount > 1) F256SetModel((toupper(arguments[1][0]) == 'J' ? 1 : 0) + (arguments[1][1] == '2' ? 2 : 0));
+    _Reply(replies[F256GetModel()]);
 }
 
 static void _Load(void) {

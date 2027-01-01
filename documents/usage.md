@@ -1,6 +1,6 @@
 # Getting started
 
-This emulates the Foenix F256K, and the F256Jr. It starts in SuperBASIC, as they do.
+This emulates the Foenix F256K, F256Jr, F256K2 and F256Jr2. It starts in SuperBASIC, as they do.
 
 There are two ways to run it, from the same code :
 
@@ -69,7 +69,9 @@ The F256 stops while it is open. Up and down move, Left and Right change somethi
 | Cartridge | An image of one, or none. Its programs are started by name, as `/name` |
 | SD card | An image, or on the PC the directory that is shown, or none |
 | Make a new card | An empty image. Left and Right choose the size |
-| Model | F256K or F256Jr, **from the next reset** |
+| Model | F256K, F256Jr, F256K2 or F256Jr2, **from the next reset**. The last two have 2MB, and twice the speed : [below](#the-f256k2-and-f256jr2) |
+| Its clock | As its model's, 6.3MHz or 12.6MHz, **from the next reset** |
+| Card inside (K2, Jr2) | An image for the second SD card that those two have |
 | Processor | 65C02 or 65C816, from the next reset |
 | Expansion socket | Nothing, or 256K of RAM |
 | SIDs | 6581 or 8580 |
@@ -107,3 +109,18 @@ Beside the registers are the MMU's and I/O's control (`$00`, `$01`), the LUT in 
 ```
 control.py -r screen   the text on the screen
 ```
+
+## The F256K2 and F256Jr2
+
+These are the "second generation". Choose one from Model in the menu, then Reset. The banner says which it is, and `2x`.
+
+| | |
+| --- | --- |
+| Memory | 2MB. SuperBASIC uses the first 512K, as on the others. Programs use the rest by the MMU's two extension registers, `$0002` and `$0003` |
+| Speed | The CPU has 12.6MHz. Some games may run too quickly : set "Its clock" to 6.3MHz |
+| Keyboard | The K2's is its own, which the machine reads for the program. The Jr2's is a PS/2 one, as the Jr's |
+| SD cards | The usual one, and another inside. SuperBASIC calls that `drive 1` |
+
+**`drive 1` needs a newer kernel than the firmware release 2025.13 has.** With that release only the first card works.
+
+**On the board, use the 65C02 with them.** A 65C816 at 12.6MHz is more than it can do : `limits.md`.

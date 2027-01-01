@@ -28,6 +28,7 @@
 F256MACHINE f256;
 static uint64_t lineEnd;                                                            // When this line will be over
 static F256MODEL wantedModel = F256_K;                                              // From the next reset
+static F256CORE wantedCore = F256_USUAL_CORE;
 
 /**
  * @brief      Start the machine, with memory but nothing in the flash.
@@ -36,17 +37,36 @@ static F256MODEL wantedModel = F256_K;                                          
  */
 bool F256Initialise(void) {
     if (!F256MemoryInitialise() || !TVInitialise() || !F256VideoInitialise() || !F256SoundInitialise()) return false;
-    TVDrawSetMemory(F256Physical(),F256_RAM_SIZE);
     return true;
 }
 
 void F256Close(void) {
     F256StopRecording();
     F256EjectCard();
+    F256InsertSecondCard("");
 }
 
 void F256SetModel(F256MODEL model) { wantedModel = model; }
 F256MODEL F256GetModel(void) { return wantedModel; }
+void F256SetCore(F256CORE core) { wantedCore = core; }
+F256CORE F256GetCore(void) { return wantedCore; }
+bool F256IsSecond(void) { return f256.second; }
+
+const char *F256GetModelName(F256MODEL model) {
+    static const char *const names[F256_MODELS] = { "F256K","F256Jr","F256K2","F256Jr2" };
+    return names[model];
+}
+
+/**
+ * @brief      Become the model that is wanted. Time is in the CPU's cycles, so it changes too if they do.
+ */
+static void _SetModel(void) {
+    f256.model = wantedModel;f256.second = wantedModel == F256_K2 || wantedModel == F256_JR2;
+    const int fast = (wantedCore == F256_USUAL_CORE) ? f256.second : wantedCore == F256_CORE_2X;
+    f256.clock = (f256.clock >> f256.fast) << fast;
+    f256.fast = fast;
+    TVDrawSetMemory(F256Physical(),f256.second ? F256_RAM_SIZE_2 : F256_RAM_SIZE);
+}
 
 /**
  * @brief      Reset it.
@@ -54,9 +74,10 @@ F256MODEL F256GetModel(void) { return wantedModel; }
  * @param[in]  hard  As if turned off and on : memory is cleared.
  */
 void F256Reset(bool hard) {
-    f256.clock = f256.runEnd = lineEnd;
+    f256.clock = lineEnd;
     f256.resetWanted = false;
-    f256.model = wantedModel;
+    _SetModel();
+    f256.runEnd = f256.lineStart = lineEnd = f256.clock;
     F256IOReset();
     F256MemoryReset(hard);
     F256CPUReset();
@@ -115,7 +136,7 @@ void KEEPINRAM(F256RunFrame)(bool draw) {
     const int lines = TVLines(),shown = TVShownLines();
     for (int line = 0;line < lines;line++) {
         f256.lineStart = lineEnd;
-        lineEnd += F256_LINE_CYCLES;
+        lineEnd += F256_LINE_CYCLES << f256.fast;
         if (TVStartLine(line)) F256Interrupt(F256_INT_LINE);
         if (line == shown) { F256Interrupt(F256_INT_FRAME);F256TimerFrame(); }
         _RunLine(line >= shown);
@@ -125,5 +146,5 @@ void KEEPINRAM(F256RunFrame)(bool draw) {
     F256VideoEndFrame();
     F256SoundFrame();
     f256.frames++;
-    F256CountCycles(f256.clock - start);
+    if (f256.clock > start) F256CountCycles(f256.clock - start);                    // (A reset may have changed its speed.)
 }

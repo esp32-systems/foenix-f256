@@ -23,10 +23,11 @@ It takes about 30 seconds, and says "All passed". It needs `build/f256`, `64tass
 | --- | --- |
 | `dormann6502`, `dormann65c02`, `dormann65816` | Klaus Dormann's functional tests, in the F256's own memory map. They are left out if `build/dormann-7954e2d...` isn't there : it is a clone of https://github.com/Klaus2m5/6502_65C02_functional_tests at that commit |
 | `memory`, `memory816`, `expansion` | `tests/machine/memory.asm`, `expansion.asm` : the MMU, its four LUTs, I/O pages, flash, code across two slots, the expansion RAM |
+| `second`, `secondjr`, `secondslow` | `tests/machine/second.asm` : the K2's and Jr2's 2MB, DMA there, the second flash, and Timer 0 with each clock |
 | `system` | `tests/machine/system.asm` : 49 checks of the arithmetic, DMA, timers to the cycle, interrupts in ten frames, the clock, random numbers, the serial port joined to itself, and pads (with none there) |
 | `pictures`, `pictures70` | 30 random pictures : text, borders, the cursor, gamma, bitmaps, tiles, sprites, layers and the mouse pointer, with a pixel in 84 compared with a model in the script. **The model is from the manual, but by the same author**, so it finds mistakes in the C, and not in what the manual was thought to mean |
-| `psg`, `psgmono`, `sid`, `opl3`, `opl3jr` | A note from each chip is recorded, and its pitch counted |
-| `basic`, `basic816`, `keys`, `keysjr` | The kernel and BASIC, and every sort of key |
+| `psg`, `psgmono`, `sid`, `opl3`, `opl3jr`, `sidk2`, `opl3k2` | A note from each chip is recorded, and its pitch counted |
+| `basic`, `basic816`, `keys`, `keysjr`, `keysk2`, `keysjr2` | The kernel and BASIC, and every sort of key |
 | `card`, `directory` | Saving, loading and `dir` |
 | `programs`, `cartridge` | Each sort of file starts |
 | `matrix` | The keyboard's rows and columns, read by a program from either side |

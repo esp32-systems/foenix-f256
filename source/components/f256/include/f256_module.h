@@ -25,13 +25,15 @@
 
 #define F256_BLOCK           (0x2000)                                                // The MMU's
 #define F256_RAM_SIZE        (0x80000)
-#define F256_FLASH           (0x80000)                                               // Where it is
+#define F256_RAM_SIZE_2      (0x200000)                                              // The K2's, and Jr2's
+#define F256_FLASH           (0x200000)                                              // Where it is kept here
 #define F256_FLASH_SIZE      (0x80000)
-#define F256_EXPANSION       (0x100000)
+#define F256_EXPANSION       (0x280000)
 #define F256_EXPANSION_SIZE  (0x40000)
-#define F256_MEMORY_SIZE     (0x140000)
+#define F256_MEMORY_SIZE     (0x2C0000)
 
-typedef enum { F256_K,F256_JR } F256MODEL;
+typedef enum { F256_K,F256_JR,F256_K2,F256_JR2,F256_MODELS } F256MODEL;
+typedef enum { F256_USUAL_CORE,F256_CORE_1X,F256_CORE_2X } F256CORE;                 // How fast its CPU is. The usual is 2x in the last two
 typedef enum { F256_NOTHING,F256_EXTRA_RAM,F256_CARTRIDGE } F256EXPANSION;           // What is in the expansion socket
 
 typedef struct {
@@ -43,6 +45,11 @@ bool F256Initialise(void);                                                      
 void F256LoadFlash(int block,const uint8_t *data,int size);                          // From one of its 64 blocks
 void F256SetModel(F256MODEL model);                                                  // From the next reset
 F256MODEL F256GetModel(void);
+const char *F256GetModelName(F256MODEL model);
+void F256SetCore(F256CORE core);                                                     // From the next reset
+F256CORE F256GetCore(void);
+bool F256IsSecond(void);                                                             // It is a K2 or Jr2 now
+void F256LoadSecondFlash(int block,const uint8_t *data,int size);                    // What a K2 or Jr2 has in a block instead
 void F256SetC816(bool on);                                                           // A 65C816, from the next reset
 bool F256GetC816(void);
 bool F256IsC816(void);                                                               // It has one now
@@ -63,6 +70,8 @@ bool F256InsertDirectory(const char *name);                                     
 bool F256IsDirectoryCard(void);
 void F256EjectCard(void);
 const char *F256GetCard(void);                                                       // "" if there isn't one
+bool F256InsertSecondCard(const char *name);                                         // The one inside a K2 or Jr2. "" takes it out
+const char *F256GetSecondCard(void);
 int F256NewCard(const char *name,int megabytes);                                     // Make an empty one : 0 or an error
 
 void F256Close(void);                                                                // Before the program ends : save things
@@ -87,9 +96,11 @@ const F256STATISTICS *F256GetStatistics(void);
 uint8_t F256ReadMemory(uint16_t address);
 void F256WriteMemory(uint16_t address,uint8_t data);
 uint8_t F256PeekIO(uint16_t address);                                                // Page 0 of the I/O, whatever is there now
-uint8_t F256ReadPhysical(uint32_t address);                                          // RAM, flash and expansion, to $13FFFF
+uint8_t F256ReadPhysical(uint32_t address);                                          // RAM, then flash and expansion
+uint32_t F256PhysicalSize(void);                                                     // $140000, or $2C0000 in a K2 or Jr2
 void F256WritePhysical(uint32_t address,uint8_t data);
 uint8_t F256GetSlot(int lut,int slot);                                               // The MMU's
+uint8_t F256GetExtensions(int lut,int half);                                         // The K2's and Jr2's $0002 and $0003
 int F256GetLUT(void);                                                                // The one in use
 
 void F256MakeSound(int16_t *stereo,int frames);                                      // The sound source, at 48kHz

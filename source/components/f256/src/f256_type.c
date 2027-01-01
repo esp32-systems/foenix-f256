@@ -24,6 +24,8 @@
 #include <stdlib.h>
 #include "f256_local.h"
 
+#define RAM_SIZE        (f256.second ? F256_RAM_SIZE_2 : F256_RAM_SIZE)
+
 #define SHIFT           (0xE1)
 #define DOWN_FRAMES     (2)
 #define UP_FRAMES       (2)
@@ -108,7 +110,7 @@ static int _LoadPGZ(const uint8_t *data,int size,bool store) {
         const uint32_t address = _Get(data + i,n),length = _Get(data + i + n,n);
         i += n * 2;
         if (length == 0) { start = address & 0xFFFF;continue; }
-        if (length > (uint32_t)(size - i) || address + length > F256_RAM_SIZE) return -1;
+        if (length > (uint32_t)(size - i) || address + length > RAM_SIZE) return -1;
         if (store) _PutPhysical(address,data + i,length);
         i += length;
     }
@@ -121,7 +123,7 @@ static int _Load(bool store) {
         case PGZ:   return _LoadPGZ(d,programSize,store);
         case PGX: {
             const uint32_t address = (d[4] << 24) | (d[5] << 16) | (d[6] << 8) | d[7];
-            if (address + programSize - 8 > F256_RAM_SIZE) return -1;
+            if (address + programSize - 8 > RAM_SIZE) return -1;
             if (store) _PutPhysical(address,d + 8,programSize - 8);
             return address & 0xFFFF;
         }
@@ -217,7 +219,7 @@ const char *F256StartProgram(const char *name,uint8_t *data,int size,bool run) {
 static bool _IsReady(void) {
     const uint8_t *r = tinyVicky.display.control;
     const uint32_t cursor = r[0x14] | (r[0x16] << 8) | ((r[0x10] & 1) << 16);
-    if (cursor != cursorWas || (r[0x10] & 1) == 0 || r[0x14] != 0 || (f256.model == F256_JR && !F256PS2Started())) still = 0; else still++;
+    if (cursor != cursorWas || (r[0x10] & 1) == 0 || r[0x14] != 0 || ((f256.model == F256_JR || f256.model == F256_JR2) && !F256PS2Started())) still = 0; else still++;
     cursorWas = cursor;
     return still >= STILL_FRAMES;
 }

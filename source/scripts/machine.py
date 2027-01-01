@@ -46,10 +46,12 @@ def TypeText(link,text,timeout = 60):
         if time.time() > end: raise ControlError("It is still typing")
         time.sleep(0.05)
 
-@Command("model [k | jr]","which it is : an F256K, or an F256Jr. It is reset if it changes",words = (0,1))
+@Command("model [k | jr | k2 | jr2]","which it is, and change it. It is reset if it changes",words = (0,1))
 def Model(link,storage,words,args):
-    if words and words[0].lower() not in ("k","jr"): raise ControlError("It can be k or jr")
-    print({ "K":"F256K","J":"F256Jr" }[link.Command("MODEL",*[ w[0].upper() for w in words ])])
+    models = { "k":"K","jr":"J","k2":"K2","jr2":"J2" }
+    if words and words[0].lower() not in models: raise ControlError("It can be k, jr, k2 or jr2")
+    reply = link.Command("MODEL",*[ models[w.lower()] for w in words ])
+    print("F256" + { "K":"K","J":"Jr","K2":"K2","J2":"Jr2" }[reply])
     if words: link.Command("RESET","1")
 
 @Command("mmu","the MMU's four LUTs")

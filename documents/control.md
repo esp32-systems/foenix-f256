@@ -51,7 +51,7 @@ Numbers are in hex (`$` or `0x` may go before them, `#` for decimal), but counts
 | `speed [n]` | show or set the speed : 1-16 times, 0 flat out |
 | `bench [seconds]` | run flat out for a time (default 10) : its speed |
 | `cores [seconds] [speed]` | what each core is doing (default : 10 seconds, real speed) |
-| `model [k \| jr]` | which it is : an F256K, or an F256Jr. It is reset if it changes |
+| `model [k \| jr \| k2 \| jr2]` | which it is, and change it. It is reset then |
 | `mmu` | the MMU's four LUTs |
 | `sound` | what was played in the last 10ms |
 | `network` | its state, and its address |

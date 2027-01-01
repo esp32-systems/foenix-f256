@@ -24,6 +24,8 @@ typedef struct {
     bool resetWanted;                                                               // By a program
     bool c816;                                                                      // It has a 65C816. Set by a reset
     F256MODEL model;                                                                // The same
+    bool second;                                                                    // It is a K2 or Jr2
+    int fast;                                                                       // 1 if the CPU has twice the usual clock
 } F256MACHINE;
 
 extern F256MACHINE f256;
@@ -33,7 +35,7 @@ extern F256MACHINE f256;
 //
 bool F256MemoryInitialise(void);
 void F256MemoryReset(bool hard);
-uint8_t *F256Physical(void);                                                         // All $140000 of it
+uint8_t *F256Physical(void);                                                         // RAM, from 0
 void F256SetExpansionWrite(bool canWrite,bool there);
 
 //
@@ -110,8 +112,8 @@ void F256KeyboardJoin(uint8_t *rows,uint8_t *columns,bool *extra);              
 //
 typedef bool (*BLOCKWRITER)(uint32_t block,const uint8_t *data);
 bool F256Format(BLOCKWRITER write,int megabytes);
-uint8_t F256CardRead(int reg);
-void F256CardWrite(int reg,uint8_t data);
+uint8_t F256CardRead(int card,int reg);
+void F256CardWrite(int card,int reg,uint8_t data);
 bool F256CardThere(void);
 void F256CardFrame(void);
 bool F256FolderOpen(const char *name,uint32_t *blocks);                              // A directory as a card
@@ -119,6 +121,14 @@ void F256FolderClose(void);
 bool F256FolderRead(uint32_t block,uint8_t *data);
 bool F256FolderWrite(uint32_t block,const uint8_t *data);
 void F256FolderSync(void);
+
+//
+//      f256_second.c : what only the K2 and Jr2 have, at $DD40 to $DDFF.
+//
+void F256SecondReset(void);
+uint8_t F256SecondRead(int reg,bool peek);
+void F256SecondWrite(int reg,uint8_t data);
+void F256SecondKeys(const uint8_t *rows,const bool *extras);                         // The K2's keys, when they change
 
 //
 //      f256_sound.c

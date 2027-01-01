@@ -18,7 +18,7 @@ They are the F256's own firmware, release 2025.13, from the people who make it :
 python3 source/scripts/getroms.py
 ```
 
-By hand, take them out of the zip. Those named `sb0` are in its directory `gen1` : **the ones in `gen2` are for the F256K2 and Jr2, and don't work here**.
+By hand, take them out of the zip. Those named `sb0` are in its directory `gen1` : they are the same in `gen2`, but for `sb03.bin` and `sb04.bin`, which have the F256K2's and Jr2's names in the banner. **Copy those two as `sb03-gen2.bin` and `sb04-gen2.bin`.** Without them a K2 or Jr2 works, and says that it is a K or Jr.
 
 The sums below were worked out from that download, on 31st December 2026.
 
@@ -35,6 +35,8 @@ The sums below were worked out from that download, on 31st December 2026.
 | `sb02.bin` | 8192 | Yes | SuperBASIC 1.1 | `0015960f7d8fd1b45c9a51e9a6fe4b8e9a21054ed7b22257960462fe8a0c1b8a` |
 | `sb03.bin` | 8192 | Yes | SuperBASIC 1.1 | `a3484753db986b16777678c94f8353c5c68e7a90e48052c332acec8933833d7c` |
 | `sb04.bin` | 8192 | Yes | SuperBASIC 1.1 | `72330d01df37aa63cec219045883f98a2c61621afe6cdc858de002eae7be2a67` |
+| `sb03-gen2.bin` | 8192 | No | The same, for the F256K2 and Jr2 | `60b42f48fc1c6277201d7bbf7f89faf039ee4e2568a470a9bd45ec807f9dda2a` |
+| `sb04-gen2.bin` | 8192 | No | The same, for the F256K2 and Jr2 | `00f8a21196c72fc68862772cc1987d8b5ec7e951d85e0d564975c29606fab9a7` |
 | `xdev.bin` | 8192 | No | xdev, for programs sent from a PC | `0af38cdca4726fda99c7aee13f7989927d9236c84e9e88ebbda7f6f14f9e41e2` |
 | `dos.bin` | 8192 | No | DOS | `2173c36e3d5d9511f5df8ec4030a114bf8b62e28afc89561b5c7881a4882010f` |
 | `pexec.bin` | 8192 | No | pexec : starts `.pgz`, `.pgx` and `.kup` files (`/-`) | `07e3d633157bc7e97cc6a3f244ec07161ab84231c8665f857ce6df10c06b988b` |

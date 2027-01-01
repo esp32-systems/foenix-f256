@@ -80,7 +80,7 @@ static void _TakeTime(void) {
 static uint64_t _Period(void) {
     const int rate = registers[RATES] & 15;
     if (rate == 0 || (registers[ENABLES] & PERIODIC) == 0) return 0;
-    return ((uint64_t)F256_CLOCK << (rate - 1)) / 32768;
+    return ((uint64_t)F256_CLOCK << (rate - 1 + f256.fast)) / 32768;
 }
 
 /**

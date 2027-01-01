@@ -68,7 +68,7 @@ typedef struct {
     bool isOther;                                                                   // Not one that this can use
 } ENTRY;
 
-enum { PROGRAM,CARD,CARTRIDGE };                                           // What a list is for
+enum { PROGRAM,CARD,CARTRIDGE,SECOND_CARD };                                        // What a list is for
 
 static bool open = false;
 static bool changed = false;                                                        // It needs drawing.
@@ -132,10 +132,20 @@ static void _ChangeSpeed(int direction) { F256SetSpeed(F256GetSpeed() == 1 ? 0 :
 static void _Volume(char *buffer,int size) { snprintf(buffer,size,"%d%%",SETGetVolume()); }
 static void _ChangeVolume(int direction) { SETSetVolume((SETGetVolume() / 10 * 10 + direction * 10 + 110) % 110); }
 
-static void _Model(char *buffer,int size) { snprintf(buffer,size,"%s",F256GetModel() == F256_K ? "F256K" : "F256Jr"); }
+static void _Model(char *buffer,int size) { snprintf(buffer,size,"%s",F256GetModelName(F256GetModel())); }
 
 static void _ChangeModel(int direction) {
-    F256SetModel(F256GetModel() == F256_K ? F256_JR : F256_K);
+    F256SetModel((F256GetModel() + direction + F256_MODELS) % F256_MODELS);
+    _Say("Reset it now");
+}
+
+static void _Core(char *buffer,int size) {
+    static const char *names[] = { "As its model's","6.3MHz","12.6MHz" };
+    snprintf(buffer,size,"%s",names[F256GetCore()]);
+}
+
+static void _ChangeCore(int direction) {
+    F256SetCore((F256GetCore() + direction + F256_CORE_2X + 1) % (F256_CORE_2X + 1));
     _Say("Reset it now");
 }
 
@@ -189,6 +199,7 @@ static const char *_Last(const char *name) {                                    
 }
 
 static void _Card(char *buffer,int size) { snprintf(buffer,size,"%s",F256GetCard()[0] == '\0' ? "None" : _Last(F256GetCard())); }
+static void _SecondCard(char *buffer,int size) { snprintf(buffer,size,"%s",F256GetSecondCard()[0] == '\0' ? "None" : _Last(F256GetSecondCard())); }
 static void _Cartridge(char *buffer,int size) { snprintf(buffer,size,"%s",F256GetCartridge()[0] == '\0' ? "None" : _Last(F256GetCartridge())); }
 
 //
@@ -217,6 +228,7 @@ static void _NewCard(void) {
 static void _Browse(int what);
 static void _BrowseProgram(void) { _Browse(PROGRAM); }
 static void _BrowseCard(void) { _Browse(CARD); }
+static void _BrowseSecondCard(void) { _Browse(SECOND_CARD); }
 static void _BrowseCartridge(void) { _Browse(CARTRIDGE); }
 
 static const ITEM items[] = {
@@ -227,10 +239,12 @@ static const ITEM items[] = {
     { "Cartridge",_Cartridge,NULL,_BrowseCartridge },
     { NULL,NULL,NULL,NULL },
     { "SD card",_Card,NULL,_BrowseCard },
+    { "Card inside (K2, Jr2)",_SecondCard,NULL,_BrowseSecondCard },
     { "Make a new card",_NewSize,_ChangeNewSize,_NewCard },
     { NULL,NULL,NULL,NULL },
     { "Model",_Model,_ChangeModel,NULL },
     { "Processor",_CPU,_ChangeCPU,NULL },
+    { "Its clock",_Core,_ChangeCore,NULL },
     { "Expansion socket",_Expansion,_ChangeExpansion,NULL },
     { "SIDs",_SIDs,_ChangeSIDs,NULL },
     { "Speed",_Speed,_ChangeSpeed,NULL },
@@ -263,7 +277,7 @@ static int _Compare(const void *a,const void *b) {
 }
 
 static bool _IsWanted(const char *name) {
-    static const char *types[][5] = { { ".pgz",".pgx",".kup",".bas",NULL },{ ".img",".mmc",NULL },{ ".rom",".bin",".crt",NULL } };
+    static const char *types[][5] = { { ".pgz",".pgx",".kup",".bas",NULL },{ ".img",".mmc",NULL },{ ".rom",".bin",".crt",NULL },{ ".img",".mmc",NULL } };
     const char *type = strrchr(name,'.');
     if (type == NULL) return false;
     for (const char **t = types[browsingFor];*t != NULL;t++) if (strcasecmp(type,*t) == 0) return true;
@@ -287,7 +301,7 @@ static void _AddFound(const char *name,bool isDirectory,bool isWanted) {
 
 static void _ReadDirectory(void) {
     entryCount = entry = top = 0;
-    if (browsingFor == CARD || browsingFor == CARTRIDGE) _AddEntry("(none)",false);
+    if (browsingFor != PROGRAM) _AddEntry("(none)",false);
     #ifdef RUNTIME
     if (browsingFor == CARD) _AddEntry("(this directory)",false);
     #endif
@@ -362,6 +376,9 @@ static void _ChooseEntry(void) {
             else if (strcmp(e->name,"(this directory)") == 0) { if (!F256InsertDirectory(directory)) { _Say("It can't be used");return; } }
             else if (!F256InsertCard(name)) { _Say("It can't be opened");return; }
             break;
+        case SECOND_CARD:
+            if (!F256InsertSecondCard(none ? "" : name)) { _Say("It can't be opened");return; }
+            break;
         case CARTRIDGE:
             if (none) F256RemoveCartridge();
             else if (!F256InsertCartridge(name)) { _Say("It can't be used");return; }
@@ -409,7 +426,7 @@ static bool _IsOther(int row) {
  * @brief      Work out what is shown, and draw it.
  */
 static void _Draw(void) {
-    static const char *titles[] = { "Load a program","SD card","Cartridge" };
+    static const char *titles[] = { "Load a program","SD card","Cartridge","The card inside" };
     const char *title = browsing ? titles[browsingFor] : "Foenix F256";
     memset(text,' ',sizeof(text));
     for (int row = 0;row < ROWS;row++) text[row][COLUMNS] = '\0';
