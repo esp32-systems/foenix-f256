@@ -29,7 +29,7 @@ if (NOT EXISTS ${SHARED_DIR}/common)
     endif()
 endif()
 
-set(LIBRARY_PARTS common display usb keyboard hid sound storage roms cpu65c02 cpu65816 via sid tinyvicky sn76489 opl3 f256 network control)
+set(LIBRARY_PARTS common display usb keyboard hid sound storage roms cpu65c02 cpu65816 6522 sid tinyvicky sn76489 opl3 f256 network control)
 
 set(LIBRARY_SOURCES "")
 set(LIBRARY_INCLUDES include)

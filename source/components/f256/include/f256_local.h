@@ -12,7 +12,7 @@
 #pragma once
 #include "f256_module.h"
 #include "cpu65c02.h"
-#include "via_module.h"
+#include "6522.h"
 #include "tinyvicky_module.h"
 
 typedef struct {

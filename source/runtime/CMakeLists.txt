@@ -65,7 +65,7 @@ if (NOT EXISTS ${SHARED_DIR}/common)
 endif()
 
 include_directories(${LIBDIR}/include)
-foreach(part common display usb hid keyboard sound storage roms cpu65c02 cpu65816 via sid tinyvicky sn76489 opl3 f256 network control)
+foreach(part common display usb hid keyboard sound storage roms cpu65c02 cpu65816 6522 sid tinyvicky sn76489 opl3 f256 network control)
     if (EXISTS ${LIBDIR}/${part})
         include_directories(${LIBDIR}/${part}/include)
     elseif (EXISTS ${SHARED_DIR}/${part})
@@ -124,7 +124,7 @@ file(GLOB_RECURSE SHARED_LIB
     "${SHARED_DIR}/roms/src/*.c"
     "${LIBDIR}/cpu65c02/src/*.c"
     "${LIBDIR}/cpu65816/src/*.c"
-    "${LIBDIR}/via/src/*.c"
+    "${PARTS_DIR}/6522/src/*.c"
     "${LIBDIR}/sid/src/*.c"
     "${LIBDIR}/tinyvicky/src/*.c"
     "${LIBDIR}/sn76489/src/*.c"
