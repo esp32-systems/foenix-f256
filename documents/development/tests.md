@@ -38,8 +38,8 @@ The results that `memory.asm` and `system.asm` look for were worked out from the
 ## The CPUs' opcodes
 
 ```
-make -C source/components/cpu65c02/test
-make -C source/components/cpu65816/test
+make -C source/shared/parts/65c02/test
+make -C source/shared/parts/65816/test
 ```
 
 The SingleStepTests project's tests (https://github.com/SingleStepTests) of each opcode : registers, memory and cycles after one instruction. The first few hundred for each are downloaded, 100MB or so, into `build/tests/opcodes`.
@@ -49,7 +49,7 @@ The SingleStepTests project's tests (https://github.com/SingleStepTests) of each
 | 65C02 | 105,438 | 0 | `$5C` : 8, as the data sheet has, not 4 |
 | 65C816 | 156,919 | 0 | `WAI`, `STP` : 3, as the data sheet has, not 4 |
 
-There are none for the 65C02's `WAI` and `STP`. `make -C source/components/sid/test test` is the SID's own.
+There are none for the 65C02's `WAI` and `STP`. `make -C source/shared/parts/sid/test test` is the SID's own.
 
 ## By hand
 
